@@ -1,7 +1,7 @@
 <template>
   <div class="layout">
     <aside class="sidebar">
-      <h2>职面未来</h2>
+      <div class="logo">职面未来</div>
       <nav>
         <template v-if="role === 'student'">
           <router-link to="/student/resume">简历管理</router-link>
@@ -21,8 +21,8 @@
         </template>
       </nav>
       <div class="logout">
-        <span>{{ user?.real_name || user?.username }}</span>
-        <button @click="logout">退出</button>
+        <div class="user-name">{{ user?.real_name || user?.username }}</div>
+        <button class="btn-secondary" @click="logout">退出</button>
       </div>
     </aside>
     <main class="content">
@@ -52,11 +52,65 @@ function logout() {
 
 <style scoped>
 .layout { display: flex; height: 100vh; }
-.sidebar { width: 200px; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; padding: 1rem; }
-.sidebar h2 { margin-bottom: 1rem; font-size: 1.2rem; }
-.sidebar nav a { display: block; color: #ddd; text-decoration: none; padding: 0.5rem 0; }
-.sidebar nav a.router-link-active { color: #4fc3f7; font-weight: bold; }
-.logout { margin-top: auto; font-size: 0.85rem; }
-.logout button { margin-top: 0.5rem; }
-.content { flex: 1; padding: 1.5rem; overflow: auto; background: #f5f5f5; }
+.sidebar {
+  width: 240px;
+  background: #ffffff;
+  border-right: 1px solid #e8eef4;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 0;
+}
+.logo {
+  padding: 0 1.5rem 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgb(16, 137, 211);
+}
+.sidebar nav a {
+  display: block;
+  color: #4a5568;
+  text-decoration: none;
+  padding: 0.75rem 1rem;
+  margin: 4px 12px;
+  border-radius: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+.sidebar nav a:hover {
+  background: #f0f9ff;
+  color: rgb(16, 137, 211);
+}
+.sidebar nav a.router-link-active {
+  background: #f0f9ff;
+  color: rgb(16, 137, 211);
+  font-weight: 600;
+  position: relative;
+}
+.sidebar nav a.router-link-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  background: rgb(16, 137, 211);
+  border-radius: 0 4px 4px 0;
+}
+.logout {
+  margin-top: auto;
+  border-top: 1px solid #e8eef4;
+  padding: 1rem 1.5rem;
+}
+.user-name {
+  color: #1a1a2e;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+.content {
+  flex: 1;
+  padding: 2rem;
+  overflow: auto;
+  background: #f4f7fb;
+}
 </style>
