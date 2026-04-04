@@ -9,8 +9,8 @@
             <td>{{ s.real_name || s.username }}</td>
             <td>{{ s.resume_score }}</td>
             <td class="actions">
-              <button type="button" class="btn-secondary" @click="showAiReference(s.id)">AI参考</button>
-              <button type="button" class="btn-primary" @click="selectStudent(s)">打分</button>
+              <button class="btn-secondary" @click="showAiReference(s.id)">AI参考</button>
+              <button class="btn-primary" @click="selectStudent(s)">打分</button>
             </td>
           </tr>
         </tbody>
@@ -25,30 +25,30 @@
     <div class="card form-box" v-if="selected">
       <h4>为 {{ selected.real_name || selected.username }} 打分</h4>
       <div class="form-grid">
-        <label class="form-item" for="expression">
+        <label class="form-item">
           <span>表达能力</span>
-          <input id="expression" class="input" type="number" v-model.number="form.expression_score" min="0" max="100" />
+          <input class="input" type="number" v-model.number="form.expression_score" min="0" max="100" />
         </label>
-        <label class="form-item" for="knowledge">
+        <label class="form-item">
           <span>专业知识</span>
-          <input id="knowledge" class="input" type="number" v-model.number="form.knowledge_score" min="0" max="100" />
+          <input class="input" type="number" v-model.number="form.knowledge_score" min="0" max="100" />
         </label>
-        <label class="form-item" for="adaptability">
+        <label class="form-item">
           <span>应变能力</span>
-          <input id="adaptability" class="input" type="number" v-model.number="form.adaptability_score" min="0" max="100" />
+          <input class="input" type="number" v-model.number="form.adaptability_score" min="0" max="100" />
         </label>
-        <label class="form-item" for="professionalism">
+        <label class="form-item">
           <span>职业素养</span>
-          <input id="professionalism" class="input" type="number" v-model.number="form.professionalism_score" min="0" max="100" />
+          <input class="input" type="number" v-model.number="form.professionalism_score" min="0" max="100" />
         </label>
-        <label class="form-item full" for="comment">
+        <label class="form-item full">
           <span>评语</span>
-          <textarea id="comment" class="input" v-model="form.comment" rows="3"></textarea>
+          <textarea class="input" v-model="form.comment" rows="3"></textarea>
         </label>
       </div>
       <div class="form-actions">
         <button class="btn-primary" @click="submit">提交</button>
-        <button type="button" class="btn-secondary" @click="selected = null; aiRef = ''">取消</button>
+        <button class="btn-secondary" @click="selected = null; aiRef = ''">取消</button>
       </div>
     </div>
   </div>
@@ -87,7 +87,7 @@ async function submit() {
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .ai-box { margin-top: 1.5rem; }
 .ai-box h4 { margin-bottom: 0.75rem; color: #1a1a2e; }
-.ai-box pre { white-space: pre-wrap; background: #f8fafc; padding: 1rem; border-radius: 12px; color: #334155; max-height: 400px; overflow-y: auto; }
+.ai-box pre { white-space: pre-wrap; background: #f8fafc; padding: 1rem; border-radius: 12px; color: #334155; }
 .form-box { margin-top: 1.5rem; }
 .form-box h4 { margin-bottom: 1rem; color: #1a1a2e; }
 .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
