@@ -165,9 +165,13 @@ export function createAIClient(config) {
   if (config.provider === 'anthropic') {
     return new Anthropic({ apiKey: config.apiKey })
   }
-  // openai compatible
+  // openai compatible - ensure baseURL ends with /v1
+  let baseURL = config.baseURL
+  if (!baseURL.endsWith('/v1')) {
+    baseURL = baseURL.replace(/\/?$/, '/v1')
+  }
   return new OpenAI({
-    baseURL: config.baseURL,
+    baseURL,
     apiKey: config.apiKey
   })
 }
