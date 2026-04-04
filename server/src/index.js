@@ -10,6 +10,8 @@ import usersRouter from './routes/users.js'
 import resumesRouter from './routes/resumes.js'
 import jobsRouter from './routes/jobs.js'
 import applicationsRouter from './routes/applications.js'
+import interviewsRouter from './routes/interviews.js'
+import scoresRouter from './routes/scores.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -25,6 +27,8 @@ export function createApp() {
   application.use('/api/resumes', resumesRouter)
   application.use('/api/jobs', jobsRouter)
   application.use('/api/applications', applicationsRouter)
+  application.use('/api/interviews', interviewsRouter)
+  application.use('/api/scores', scoresRouter)
   application.use(errorHandler)
   return application
 }
