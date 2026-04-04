@@ -1,33 +1,55 @@
 <template>
   <div>
-    <h2>面试评分</h2>
-    <table>
-      <thead><tr><th>学生</th><th>简历得分</th><th>操作</th></tr></thead>
-      <tbody>
-        <tr v-for="s in students" :key="s.id">
-          <td>{{ s.real_name || s.username }}</td>
-          <td>{{ s.resume_score }}</td>
-          <td>
-            <button @click="showAiReference(s.id)">AI参考</button>
-            <button @click="selectStudent(s)">打分</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <h2 class="page-title">面试评分</h2>
+    <div class="card">
+      <table class="data-table">
+        <thead><tr><th>学生</th><th>简历得分</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="s in students" :key="s.id">
+            <td>{{ s.real_name || s.username }}</td>
+            <td>{{ s.resume_score }}</td>
+            <td class="actions">
+              <button class="btn-secondary" @click="showAiReference(s.id)">AI参考</button>
+              <button class="btn-primary" @click="selectStudent(s)">打分</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-    <div v-if="aiRef" class="ai-box">
+    <div class="card ai-box" v-if="aiRef">
       <h4>AI 面试参考</h4>
       <pre>{{ aiRef }}</pre>
     </div>
 
-    <div v-if="selected" class="form-box">
+    <div class="card form-box" v-if="selected">
       <h4>为 {{ selected.real_name || selected.username }} 打分</h4>
-      <label>表达能力：<input type="number" v-model.number="form.expression_score" min="0" max="100" /></label>
-      <label>专业知识：<input type="number" v-model.number="form.knowledge_score" min="0" max="100" /></label>
-      <label>应变能力：<input type="number" v-model.number="form.adaptability_score" min="0" max="100" /></label>
-      <label>职业素养：<input type="number" v-model.number="form.professionalism_score" min="0" max="100" /></label>
-      <label>评语：<textarea v-model="form.comment"></textarea></label>
-      <button @click="submit">提交</button>
+      <div class="form-grid">
+        <label class="form-item">
+          <span>表达能力</span>
+          <input class="input" type="number" v-model.number="form.expression_score" min="0" max="100" />
+        </label>
+        <label class="form-item">
+          <span>专业知识</span>
+          <input class="input" type="number" v-model.number="form.knowledge_score" min="0" max="100" />
+        </label>
+        <label class="form-item">
+          <span>应变能力</span>
+          <input class="input" type="number" v-model.number="form.adaptability_score" min="0" max="100" />
+        </label>
+        <label class="form-item">
+          <span>职业素养</span>
+          <input class="input" type="number" v-model.number="form.professionalism_score" min="0" max="100" />
+        </label>
+        <label class="form-item full">
+          <span>评语</span>
+          <textarea class="input" v-model="form.comment" rows="3"></textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" @click="submit">提交</button>
+        <button class="btn-secondary" @click="selected = null; aiRef = ''">取消</button>
+      </div>
     </div>
   </div>
 </template>
@@ -61,7 +83,19 @@ async function submit() {
 </script>
 
 <style scoped>
-label { display: block; margin: 0.5rem 0; }
-input, textarea { padding: 0.4rem; width: 200px; }
-.ai-box, .form-box { background: #fff; padding: 1rem; margin-top: 1rem; border-radius: 6px; }
+.page-title { font-size: 1.75rem; font-weight: 700; color: #1a1a2e; margin-bottom: 1.5rem; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.ai-box { margin-top: 1.5rem; }
+.ai-box h4 { margin-bottom: 0.75rem; color: #1a1a2e; }
+.ai-box pre { white-space: pre-wrap; background: #f8fafc; padding: 1rem; border-radius: 12px; color: #334155; }
+.form-box { margin-top: 1.5rem; }
+.form-box h4 { margin-bottom: 1rem; color: #1a1a2e; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+.form-item { display: flex; flex-direction: column; gap: 0.3rem; }
+.form-item span { font-size: 0.9rem; color: #555; font-weight: 500; }
+.form-item.full { grid-column: 1 / -1; }
+.form-actions { display: flex; gap: 0.8rem; margin-top: 1.2rem; }
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; }
+}
 </style>
