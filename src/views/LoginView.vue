@@ -12,7 +12,7 @@
 <script setup>
 import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import request from '../../utils/request.js'
+import request from '../utils/request.js'
 
 const form = reactive({ username: '', password: '' })
 const router = useRouter()
