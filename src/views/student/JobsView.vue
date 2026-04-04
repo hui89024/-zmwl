@@ -51,11 +51,11 @@ async function apply(jobId) {
 .filters { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
 .filters .input { width: 260px; }
 .job-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1.2rem; }
-.job-card { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.job-card { display: flex; flex-direction: column; gap: 0.6rem; }
 .job-header { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .job-header h3 { margin: 0; font-size: 1.25rem; font-weight: 700; color: #1a1a2e; }
 .company { color: #64748b; font-size: 0.9rem; }
 .job-meta { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; font-size: 0.9rem; color: #555; }
 .job-requirements { margin: 0; color: #555; font-size: 0.95rem; line-height: 1.5; }
-.job-card .btn-primary { margin-top: 0.4rem; }
+.job-card .btn-primary { align-self: flex-start; margin-top: 0.4rem; }
 </style>
