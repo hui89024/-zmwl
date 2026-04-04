@@ -5,7 +5,7 @@
       <h4>创建用户</h4>
       <form class="form-grid" @submit.prevent="createUser">
         <input class="input" v-model="newUser.username" placeholder="用户名" required />
-        <input class="input" v-model="newUser.password" type="password" placeholder="初始密码" required />
+        <input class="input" v-model="newUser.password" placeholder="初始密码" required />
         <input class="input" v-model="newUser.real_name" placeholder="真实姓名" />
         <select class="input" v-model="newUser.role" required>
           <option value="student">学生</option>
