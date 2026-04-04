@@ -1,16 +1,23 @@
 <template>
   <div>
-    <h2>岗位广场</h2>
-    <div class="filters">
-      <input v-model="category" placeholder="分类筛选" />
-      <button @click="load">筛选</button>
+    <h2 class="page-title">岗位广场</h2>
+    <div class="card filters">
+      <input class="input" v-model="category" placeholder="分类筛选" />
+      <button class="btn-primary" @click="load">筛选</button>
     </div>
     <div class="job-list">
-      <div class="job-card" v-for="job in jobs" :key="job.id">
-        <h3>{{ job.title }} <small>{{ job.company }}</small></h3>
-        <p>{{ job.location }} | {{ job.salary_range }} | {{ job.category }}</p>
-        <p>要求：{{ job.requirements }}</p>
-        <button @click="apply(job.id)">投递</button>
+      <div class="card job-card" v-for="job in jobs" :key="job.id">
+        <div class="job-header">
+          <h3>{{ job.title }}</h3>
+          <span class="company">{{ job.company }}</span>
+        </div>
+        <div class="job-meta">
+          <span>{{ job.location }}</span>
+          <span>{{ job.salary_range }}</span>
+          <span class="badge badge-info">{{ job.category }}</span>
+        </div>
+        <p class="job-requirements">要求：{{ job.requirements }}</p>
+        <button class="btn-primary" @click="apply(job.id)">投递</button>
       </div>
     </div>
   </div>
@@ -40,8 +47,15 @@ async function apply(jobId) {
 </script>
 
 <style scoped>
-.filters { margin-bottom: 1rem; }
-.job-card { background: #fff; padding: 1rem; margin-bottom: 0.8rem; border-radius: 6px; }
-.job-card h3 { margin: 0 0 0.3rem; }
-.job-card p { margin: 0.2rem 0; color: #555; }
+.page-title { font-size: 1.75rem; font-weight: 700; color: #1a1a2e; margin-bottom: 1.5rem; }
+.filters { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+.filters .input { width: 260px; }
+.job-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1.2rem; }
+.job-card { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.job-header { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.job-header h3 { margin: 0; font-size: 1.25rem; font-weight: 700; color: #1a1a2e; }
+.company { color: #64748b; font-size: 0.9rem; }
+.job-meta { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; font-size: 0.9rem; color: #555; }
+.job-requirements { margin: 0; color: #555; font-size: 0.95rem; line-height: 1.5; }
+.job-card .btn-primary { margin-top: 0.4rem; }
 </style>

@@ -1,20 +1,24 @@
 <template>
   <div>
-    <h2>我的简历</h2>
-    <input type="file" accept=".pdf,.doc,.docx" @change="onFileChange" />
-    <button @click="upload" :disabled="!file">上传简历</button>
-    <table v-if="list.length">
-      <thead><tr><th>文件名</th><th>AI评分</th><th>最终评分</th><th>状态</th><th>操作</th></tr></thead>
-      <tbody>
-        <tr v-for="r in list" :key="r.id">
-          <td>{{ r.file_name }}</td>
-          <td>{{ r.auto_score }}</td>
-          <td>{{ r.adjusted_score }}</td>
-          <td>{{ r.status }}</td>
-          <td><button @click="del(r.id)">删除</button></td>
-        </tr>
-      </tbody>
-    </table>
+    <h2 class="page-title">我的简历</h2>
+    <div class="card upload-section">
+      <input type="file" accept=".pdf,.doc,.docx" @change="onFileChange" />
+      <button class="btn-primary" @click="upload" :disabled="!file">上传简历</button>
+    </div>
+    <div class="card resume-list" v-if="list.length">
+      <table class="data-table">
+        <thead><tr><th>文件名</th><th>AI评分</th><th>最终评分</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="r in list" :key="r.id">
+            <td>{{ r.file_name }}</td>
+            <td><span class="score">{{ r.auto_score }}</span></td>
+            <td><span class="score">{{ r.adjusted_score }}</span></td>
+            <td><span class="badge" :class="r.status === 'active' ? 'badge-success' : 'badge-info'">{{ r.status }}</span></td>
+            <td><button class="btn-danger" @click="del(r.id)">删除</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
@@ -44,6 +48,8 @@ async function del(id) {
 </script>
 
 <style scoped>
-table { width: 100%; border-collapse: collapse; margin-top: 1rem; background: #fff; }
-th, td { border: 1px solid #ddd; padding: 0.6rem; text-align: left; }
+.page-title { font-size: 1.75rem; font-weight: 700; color: #1a1a2e; margin-bottom: 1.5rem; }
+.upload-section { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+.resume-list { overflow-x: auto; }
+.score { font-weight: 700; color: rgb(16, 137, 211); font-size: 1.1rem; }
 </style>
