@@ -9,6 +9,7 @@ import authRouter from './routes/auth.js'
 import usersRouter from './routes/users.js'
 import resumesRouter from './routes/resumes.js'
 import jobsRouter from './routes/jobs.js'
+import applicationsRouter from './routes/applications.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -23,11 +24,14 @@ export function createApp() {
   application.use('/api/users', usersRouter)
   application.use('/api/resumes', resumesRouter)
   application.use('/api/jobs', jobsRouter)
+  application.use('/api/applications', applicationsRouter)
   application.use(errorHandler)
   return application
 }
 
-const app = createApp()
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`)
-})
+if (process.env.NODE_ENV !== 'test') {
+  const app = createApp()
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`)
+  })
+}
