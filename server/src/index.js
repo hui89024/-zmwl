@@ -12,6 +12,7 @@ import jobsRouter from './routes/jobs.js'
 import applicationsRouter from './routes/applications.js'
 import interviewsRouter from './routes/interviews.js'
 import scoresRouter from './routes/scores.js'
+import aiConfigRouter from './routes/ai-config.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -29,6 +30,7 @@ export function createApp() {
   application.use('/api/applications', applicationsRouter)
   application.use('/api/interviews', interviewsRouter)
   application.use('/api/scores', scoresRouter)
+  application.use('/api/admin', aiConfigRouter)
   application.use(errorHandler)
   return application
 }
