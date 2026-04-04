@@ -9,12 +9,12 @@
           <router-link to="/student/applications">我的投递</router-link>
           <router-link to="/student/score">成绩查询</router-link>
         </template>
-        <template v-if="role === 'teacher'">
+        <template v-else-if="role === 'teacher'">
           <router-link to="/teacher/review">投递复核</router-link>
           <router-link to="/teacher/interview">面试评分</router-link>
           <router-link to="/teacher/scores">成绩查看</router-link>
         </template>
-        <template v-if="role === 'admin'">
+        <template v-else-if="role === 'admin'">
           <router-link to="/admin/users">用户管理</router-link>
           <router-link to="/admin/jobs">岗位管理</router-link>
           <router-link to="/admin/scores">成绩总览</router-link>
@@ -74,7 +74,7 @@ function logout() {
   margin: 4px 12px;
   border-radius: 12px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 .sidebar nav a:hover {
   background: #f0f9ff;
