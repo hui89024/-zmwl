@@ -2,7 +2,7 @@
   <div>
     <h2 class="page-title">我的简历</h2>
     <div class="card upload-section">
-      <input type="file" accept=".pdf,.doc,.docx" @change="onFileChange" />
+      <input ref="fileInput" type="file" accept=".pdf,.doc,.docx" @change="onFileChange" />
       <button class="btn-primary" @click="upload" :disabled="!file">上传简历</button>
     </div>
     <div class="card resume-list" v-if="list.length">
@@ -14,11 +14,12 @@
             <td><span class="score">{{ r.auto_score }}</span></td>
             <td><span class="score">{{ r.adjusted_score }}</span></td>
             <td><span class="badge" :class="r.status === 'active' ? 'badge-success' : 'badge-info'">{{ r.status }}</span></td>
-            <td><button class="btn-danger" @click="del(r.id)">删除</button></td>
+            <td><button class="btn-danger" @click="removeResume(r.id)">删除</button></td>
           </tr>
         </tbody>
       </table>
     </div>
+    <div class="card empty" v-else>暂无简历记录</div>
   </div>
 </template>
 
@@ -28,6 +29,7 @@ import request from '../../utils/request.js'
 
 const list = ref([])
 const file = ref(null)
+const fileInput = ref(null)
 
 onMounted(() => load())
 async function load() { list.value = await request.get('/api/resumes') }
@@ -38,9 +40,10 @@ async function upload() {
   fd.append('file', file.value)
   await request.post('/api/resumes', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
   file.value = null
+  if (fileInput.value) fileInput.value.value = ''
   load()
 }
-async function del(id) {
+async function removeResume(id) {
   if (!confirm('确定删除？')) return
   await request.delete(`/api/resumes/${id}`)
   load()
