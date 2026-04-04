@@ -1,7 +1,7 @@
 <template>
   <div>
     <h2 class="page-title">学生成绩</h2>
-    <div class="card">
+    <div class="card" v-if="scores.length">
       <table class="data-table">
         <thead><tr><th>姓名</th><th>简历分</th><th>面试平均分</th><th>综合成绩</th></tr></thead>
         <tbody>
@@ -14,6 +14,7 @@
         </tbody>
       </table>
     </div>
+    <div class="card empty" v-else>暂无成绩记录</div>
   </div>
 </template>
 
