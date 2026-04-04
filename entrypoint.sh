@@ -1,25 +1,17 @@
 #!/bin/bash
-app_env=${1:-development}
+set -e
 
-# Development environment commands
-dev_commands() {
-    echo "Running Vue development environment with Vite..."
-    npm run dev
-}
-
-# Production environment commands
-prod_commands() {
-    echo "Running Vue production environment..."
-    npm run build
-    # Use Vite's built-in preview server instead of serve
-    npm run preview
-}
-
-# Check environment variables to determine the running environment
-if [ "$app_env" = "production" ] || [ "$app_env" = "prod" ] ; then
-    echo "Production environment detected"
-    prod_commands
+if [ "$1" == "production" ]; then
+  echo "Building frontend..."
+  npm run build
+  echo "Starting preview server..."
+  npm run preview &
+  cd server && npm start &
+  wait
 else
-    echo "Development environment detected"
-    dev_commands
+  echo "Starting backend..."
+  cd server && npm run dev &
+  echo "Starting frontend dev server..."
+  cd .. && npm run dev &
+  wait
 fi
