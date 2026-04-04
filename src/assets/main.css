@@ -23,14 +23,14 @@
   padding: 10px 24px;
   border-radius: 16px;
   border: none;
-  box-shadow: rgba(133, 189, 215, 0.8784313725) 0px 12px 10px -10px;
-  transition: all 0.2s ease-in-out;
+  box-shadow: rgba(133, 189, 215, 0.88) 0px 12px 10px -10px;
+  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out;
   cursor: pointer;
   font-size: 0.95rem;
 }
 .btn-primary:hover {
   transform: translateY(-1px) scale(1.02);
-  box-shadow: rgba(133, 189, 215, 0.8784313725) 0px 16px 12px -10px;
+  box-shadow: rgba(133, 189, 215, 0.88) 0px 16px 12px -10px;
 }
 
 .btn-secondary {
@@ -41,7 +41,7 @@
   padding: 9px 22px;
   border-radius: 16px;
   border: 1px solid rgb(16, 137, 211);
-  transition: all 0.2s ease-in-out;
+  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out;
   cursor: pointer;
   font-size: 0.95rem;
 }
@@ -58,7 +58,7 @@
   border-radius: 16px;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease-in-out;
+  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out;
   font-size: 0.95rem;
 }
 .btn-danger:hover {
