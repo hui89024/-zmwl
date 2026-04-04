@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
+import OpenAI from 'openai'
+import { db } from '../db.js'
 
 const apiKey = process.env.ANTHROPIC_API_KEY
 const client = apiKey ? new Anthropic({ apiKey }) : null
@@ -77,4 +79,55 @@ function parseJSONResponse(text) {
     if (json) return JSON.parse(json[0])
   } catch {}
   return { score: 60, reason: 'Parse failed', match_score: 60, suggestion: 'Parse failed', pass_recommendation: true }
+}
+
+export function maskApiKey(key) {
+  if (!key || key.length < 13) return key
+  return key.slice(0, 6) + '...' + key.slice(-6)
+}
+
+export function getActiveConfig() {
+  const config = db.prepare('SELECT * FROM ai_configs WHERE is_active = 1 ORDER BY id DESC LIMIT 1').get()
+  if (!config) return null
+  return {
+    id: config.id,
+    baseURL: config.base_url,
+    apiKey: config.api_key,
+    model: config.model,
+    provider: config.provider,
+    temperature: config.temperature,
+    maxTokens: config.max_tokens
+  }
+}
+
+export function createAIClient(config) {
+  if (config.provider === 'anthropic') {
+    return new Anthropic({ apiKey: config.apiKey })
+  }
+  // openai compatible
+  return new OpenAI({
+    baseURL: config.baseURL,
+    apiKey: config.apiKey
+  })
+}
+
+export async function testAIConnection(config) {
+  const client = createAIClient(config)
+
+  if (config.provider === 'anthropic') {
+    const response = await client.messages.create({
+      model: config.model,
+      max_tokens: 10,
+      messages: [{ role: 'user', content: 'Hi' }]
+    })
+    return { success: true, model: config.model }
+  } else {
+    // openai compatible
+    const response = await client.chat.completions.create({
+      model: config.model,
+      messages: [{ role: 'user', content: 'Hi' }],
+      max_tokens: 10
+    })
+    return { success: true, model: response.model || config.model }
+  }
 }
