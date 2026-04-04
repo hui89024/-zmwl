@@ -7,6 +7,7 @@ import './db.js'
 import { errorHandler } from './middleware/error.js'
 import authRouter from './routes/auth.js'
 import usersRouter from './routes/users.js'
+import resumesRouter from './routes/resumes.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -19,6 +20,7 @@ export function createApp() {
   application.get('/api/health', (req, res) => res.json({ ok: true }))
   application.use('/api/auth', authRouter)
   application.use('/api/users', usersRouter)
+  application.use('/api/resumes', resumesRouter)
   application.use(errorHandler)
   return application
 }

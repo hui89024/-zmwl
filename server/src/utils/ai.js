@@ -1,0 +1,80 @@
+import Anthropic from '@anthropic-ai/sdk'
+
+const apiKey = process.env.ANTHROPIC_API_KEY
+const client = apiKey ? new Anthropic({ apiKey }) : null
+
+export async function evaluateResume(text) {
+  if (!client) return { score: 60, reason: 'AI not configured' }
+  try {
+    const prompt = `你是一位 HR 专家，请根据以下简历内容给出一个百分制评分（0-100），并简要说明理由。以 JSON 格式返回，字段为 score 和 reason。简历内容：\n\n${text.slice(0, 4000)}`
+    const response = await client.messages.create({
+      model: 'claude-3-haiku-20240307',
+      max_tokens: 512,
+      messages: [{ role: 'user', content: prompt }]
+    })
+    const textContent = response.content?.[0]?.text
+    if (!textContent) return { score: 60, reason: 'AI evaluation failed' }
+    return parseJSONResponse(textContent)
+  } catch {
+    return { score: 60, reason: 'AI evaluation failed' }
+  }
+}
+
+export async function evaluateJobMatch(resumeText, job) {
+  if (!client) return { match_score: 60, suggestion: 'AI not configured', pass_recommendation: true }
+  try {
+    const prompt = `你是一位招聘专员。请根据以下简历和岗位信息，评估匹配度并给出建议。以 JSON 格式返回，字段为 match_score、suggestion、pass_recommendation（布尔值）。\n\n简历：\n${resumeText.slice(0, 2000)}\n\n岗位：${job.title}\n公司：${job.company}\n要求：${job.requirements}\n职责：${job.description}`
+    const response = await client.messages.create({
+      model: 'claude-3-haiku-20240307',
+      max_tokens: 512,
+      messages: [{ role: 'user', content: prompt }]
+    })
+    const textContent = response.content?.[0]?.text
+    if (!textContent) return { match_score: 60, suggestion: 'AI evaluation failed', pass_recommendation: true }
+    return parseJSONResponse(textContent)
+  } catch {
+    return { match_score: 60, suggestion: 'AI evaluation failed', pass_recommendation: true }
+  }
+}
+
+export async function generateInterviewReference(resumeText, job) {
+  if (!client) return 'AI not configured'
+  try {
+    const prompt = `你是一位面试官。请根据以下简历和岗位信息，生成面试参考：1）推荐提问方向；2）评价参考要点。\n\n简历：\n${resumeText.slice(0, 2000)}\n\n岗位：${job.title}\n要求：${job.requirements}`
+    const response = await client.messages.create({
+      model: 'claude-3-haiku-20240307',
+      max_tokens: 600,
+      messages: [{ role: 'user', content: prompt }]
+    })
+    const textContent = response.content?.[0]?.text
+    if (!textContent) return 'AI evaluation failed'
+    return textContent
+  } catch {
+    return 'AI evaluation failed'
+  }
+}
+
+export async function generateFinalFeedback(resumeScore, interview, jobTitles) {
+  if (!client) return 'AI not configured'
+  try {
+    const prompt = `你是一位职业导师。学生简历得分 ${resumeScore}，面试维度得分：表达能力 ${interview.expression_score}，专业知识 ${interview.knowledge_score}，应变能力 ${interview.adaptability_score}，职业素养 ${interview.professionalism_score}。投递岗位包括：${jobTitles.join('、')}。请生成一段综合评价和改进建议。`
+    const response = await client.messages.create({
+      model: 'claude-3-haiku-20240307',
+      max_tokens: 600,
+      messages: [{ role: 'user', content: prompt }]
+    })
+    const textContent = response.content?.[0]?.text
+    if (!textContent) return 'AI evaluation failed'
+    return textContent
+  } catch {
+    return 'AI evaluation failed'
+  }
+}
+
+function parseJSONResponse(text) {
+  try {
+    const json = text.match(/\{[\s\S]*\}/)
+    if (json) return JSON.parse(json[0])
+  } catch {}
+  return { score: 60, reason: 'Parse failed', match_score: 60, suggestion: 'Parse failed', pass_recommendation: true }
+}
