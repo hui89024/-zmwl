@@ -1,5 +1,29 @@
+# Dependencies
+node_modules/
 server/node_modules/
+
+# Environment files
 server/.env
+.env
+
+# Uploads and data
 server/uploads/
 *.sqlite
 *.sqlite3
+
+# Build and cache
+.vite/
+dist/assets/*.map
+
+# Logs
+*.log
+server/*.log
+
+# Temporary/test files
+test_db.mjs
+check-db.mjs
+vite.log
+
+# IDE
+.vscode/
+.idea/
