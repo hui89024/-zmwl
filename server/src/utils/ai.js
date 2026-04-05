@@ -6,7 +6,7 @@ const apiKey = process.env.ANTHROPIC_API_KEY
 const client = apiKey ? new Anthropic({ apiKey }) : null
 
 export async function evaluateResume(text) {
-  const config = getActiveConfig()
+  const config = await getActiveConfig()
   if (!config) return { score: 60, reason: 'AI not configured' }
 
   try {
@@ -41,7 +41,7 @@ export async function evaluateResume(text) {
 }
 
 export async function evaluateJobMatch(resumeText, job) {
-  const config = getActiveConfig()
+  const config = await getActiveConfig()
   if (!config) return { match_score: 60, suggestion: 'AI not configured', pass_recommendation: true }
 
   try {
@@ -75,7 +75,7 @@ export async function evaluateJobMatch(resumeText, job) {
 }
 
 export async function generateInterviewReference(resumeText, job) {
-  const config = getActiveConfig()
+  const config = await getActiveConfig()
   if (!config) return 'AI not configured'
 
   try {
@@ -105,7 +105,7 @@ export async function generateInterviewReference(resumeText, job) {
 }
 
 export async function generateFinalFeedback(resumeScore, interview, jobTitles) {
-  const config = getActiveConfig()
+  const config = await getActiveConfig()
   if (!config) return 'AI not configured'
 
   try {
@@ -134,6 +134,52 @@ export async function generateFinalFeedback(resumeScore, interview, jobTitles) {
   }
 }
 
+export async function generateInterviewComment(scores) {
+  const config = await getActiveConfig()
+  if (!config) return 'AI not configured'
+
+  const { expression_score, knowledge_score, adaptability_score, professionalism_score } = scores
+  const total = expression_score + knowledge_score + adaptability_score + professionalism_score
+  // 计算加权后的面试分（满分70）
+  const interviewScore = Math.round(total * 0.7)
+
+  try {
+    const prompt = `你是一位资深面试官。请根据以下面试打分，生成一段专业、简洁的面试评语（100字以内）。
+
+面试得分：
+- 表达能力（满分20）：${expression_score}分
+- 专业知识（满分30）：${knowledge_score}分
+- 应变能力（满分30）：${adaptability_score}分
+- 职业素养（满分20）：${professionalism_score}分
+- 面试原始分（满分100）：${total}分
+- 面试成绩（加权后满分70）：${interviewScore}分
+
+请直接给出评语，不要包含分数，语言要客观专业。`
+
+    if (config.provider === 'anthropic') {
+      const client = createAIClient(config)
+      const response = await client.messages.create({
+        model: config.model,
+        max_tokens: 300,
+        messages: [{ role: 'user', content: prompt }]
+      })
+      return response.content?.[0]?.text?.trim() || 'AI评语生成失败'
+    } else {
+      const client = createAIClient(config)
+      const response = await client.chat.completions.create({
+        model: config.model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 300,
+        temperature: config.temperature
+      })
+      return response.choices?.[0]?.message?.content?.trim() || 'AI评语生成失败'
+    }
+  } catch (err) {
+    console.error('Generate interview comment error:', err)
+    return 'AI评语生成失败: ' + err.message
+  }
+}
+
 function parseJSONResponse(text) {
   try {
     const json = text.match(/\{[\s\S]*\}/)
@@ -147,8 +193,8 @@ export function maskApiKey(key) {
   return key.slice(0, 6) + '...' + key.slice(-6)
 }
 
-export function getActiveConfig() {
-  const config = db.prepare('SELECT * FROM ai_configs WHERE is_active = 1 ORDER BY id DESC LIMIT 1').get()
+export async function getActiveConfig() {
+  const config = await db.prepare('SELECT * FROM ai_configs WHERE is_active = 1 ORDER BY id DESC LIMIT 1').get()
   if (!config) return null
   return {
     id: config.id,

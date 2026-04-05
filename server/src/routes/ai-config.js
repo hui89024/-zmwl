@@ -6,8 +6,8 @@ import { maskApiKey, testAIConnection } from '../utils/ai.js'
 const router = Router()
 
 // GET /api/admin/ai-config - 获取当前配置
-router.get('/ai-config', authenticate, requireRole('admin'), (req, res) => {
-  const row = db.prepare('SELECT * FROM ai_configs WHERE is_active = 1 ORDER BY id DESC LIMIT 1').get()
+router.get('/ai-config', authenticate, requireRole('admin'), async (req, res) => {
+  const row = await db.prepare('SELECT * FROM ai_configs WHERE is_active = 1 ORDER BY id DESC LIMIT 1').get()
 
   if (!row) {
     return res.status(404).json({ code: 404, message: 'AI config not found' })
@@ -25,7 +25,7 @@ router.get('/ai-config', authenticate, requireRole('admin'), (req, res) => {
 })
 
 // POST /api/admin/ai-config - 保存配置
-router.post('/ai-config', authenticate, requireRole('admin'), (req, res) => {
+router.post('/ai-config', authenticate, requireRole('admin'), async (req, res) => {
   const { baseURL, apiKey, model, provider, temperature, maxTokens } = req.body
 
   // 验证必填字段
@@ -39,12 +39,12 @@ router.post('/ai-config', authenticate, requireRole('admin'), (req, res) => {
   }
 
   // 先禁用所有配置
-  db.prepare('UPDATE ai_configs SET is_active = 0').run()
+  await db.prepare('UPDATE ai_configs SET is_active = 0').run()
 
   // 插入新配置
-  const result = db.prepare(`
+  const result = await db.prepare(`
     INSERT INTO ai_configs (base_url, api_key, model, provider, temperature, max_tokens, is_active)
-    VALUES (?, ?, ?, ?, ?, ?, 1)
+    VALUES ($1, $2, $3, $4, $5, $6, 1) RETURNING id
   `).run(baseURL, apiKey, model, provider, temperature ?? 0.7, maxTokens ?? 2000)
 
   res.status(201).json({
