@@ -667,14 +667,12 @@ async function apply(job) {
 
 /* 左上角Logo区域 */
 .detail-logo-section {
-  position: absolute;
-  top: 1rem;
-  left: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.375rem;
-  z-index: 10;
+  margin-bottom: 1rem;
+  align-self: flex-start;
 }
 
 .detail-logo {
@@ -702,7 +700,6 @@ async function apply(job) {
 .detail-title-section {
   margin-bottom: 1.5rem;
   padding-top: 0.5rem;
-  padding-left: 70px; /* 为左上角Logo留出空间 */
 }
 
 .detail-job-title {
