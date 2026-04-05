@@ -65,18 +65,18 @@
 
             <!-- 内容区域 -->
             <div class="detail-content" v-if="selectedJob">
-              <!-- 左上角Logo和提示 -->
-              <div class="detail-logo-section">
-                <div class="detail-logo-wrapper">
+              <!-- 顶部Logo和标题并排 -->
+              <div class="detail-header-row">
+                <div class="detail-logo-section">
                   <img src="/logo.png" alt="系统Logo" class="detail-logo" />
+                  <span class="detail-logo-hint">⚠️ 岗位为模拟岗位</span>
                 </div>
-                <span class="detail-logo-hint">⚠️ 岗位为模拟岗位</span>
-              </div>
 
-              <!-- 标题区 -->
-              <div class="detail-title-section">
-                <h3 class="detail-job-title">{{ selectedJob.title }}</h3>
-                <div class="detail-job-salary">{{ selectedJob.salary_range || '薪资面议' }}</div>
+                <!-- 标题区 -->
+                <div class="detail-title-section">
+                  <h3 class="detail-job-title">{{ selectedJob.title }}</h3>
+                  <div class="detail-job-salary">{{ selectedJob.salary_range || '薪资面议' }}</div>
+                </div>
               </div>
 
               <!-- 公司信息 -->
@@ -667,40 +667,37 @@ async function apply(job) {
   max-height: calc(85vh - 3.5rem);
 }
 
-/* 左上角Logo区域 */
+/* 顶部横向布局 */
+.detail-header-row {
+  display: flex;
+  gap: 2rem;
+  margin-bottom: 1.5rem;
+  align-items: flex-start;
+}
+
+/* Logo区域 */
 .detail-logo-section {
-  position: absolute;
-  top: 1rem;
-  left: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  z-index: 10;
-}
-
-.detail-logo-wrapper {
-  width: 56px;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-shrink: 0;
 }
 
 .detail-logo {
-  width: 100%;
-  height: 100%;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
 .detail-logo-hint {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   color: #ef4444;
   font-weight: 600;
   white-space: nowrap;
   background: rgba(254, 242, 242, 0.95);
-  padding: 0.25rem 0.75rem;
+  padding: 0.25rem 0.5rem;
   border-radius: 6px;
   border: 1px solid #fecaca;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
@@ -708,9 +705,8 @@ async function apply(job) {
 
 /* 标题区 */
 .detail-title-section {
-  margin-bottom: 1.5rem;
-  padding-top: 0.5rem;
-  padding-left: 80px; /* 为左上角Logo留出空间 */
+  flex: 1;
+  padding-top: 0.25rem;
 }
 
 .detail-job-title {
