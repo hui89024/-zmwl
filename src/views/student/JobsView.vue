@@ -65,6 +65,12 @@
 
             <!-- 内容区域 -->
             <div class="detail-content" v-if="selectedJob">
+              <!-- 左上角Logo和提示 -->
+              <div class="detail-logo-section">
+                <img src="/logo.png" alt="系统Logo" class="detail-logo" />
+                <span class="detail-logo-hint">岗位为模拟岗位</span>
+              </div>
+
               <!-- 标题区 -->
               <div class="detail-title-section">
                 <h3 class="detail-job-title">{{ selectedJob.title }}</h3>
@@ -659,10 +665,44 @@ async function apply(job) {
   max-height: calc(85vh - 3.5rem);
 }
 
+/* 左上角Logo区域 */
+.detail-logo-section {
+  position: absolute;
+  top: 1rem;
+  left: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  z-index: 10;
+}
+
+.detail-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: white;
+  padding: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.detail-logo-hint {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  font-weight: 500;
+  white-space: nowrap;
+  background: rgba(248, 250, 252, 0.9);
+  padding: 0.125rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
 /* 标题区 */
 .detail-title-section {
   margin-bottom: 1.5rem;
   padding-top: 0.5rem;
+  padding-left: 70px; /* 为左上角Logo留出空间 */
 }
 
 .detail-job-title {
