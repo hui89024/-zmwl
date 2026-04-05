@@ -144,7 +144,7 @@ export async function generateInterviewComment(scores) {
   const interviewScore = Math.round(total * 0.7)
 
   try {
-    const prompt = `你是一位资深面试官。请根据以下面试打分，生成一段专业、简洁的面试评语（100字以内）。
+    const prompt = `你是一位资深面试官。请根据以下面试打分，生成一段专业、简洁的面试评语。
 
 面试得分：
 - 表达能力（满分20）：${expression_score}分
@@ -154,7 +154,12 @@ export async function generateInterviewComment(scores) {
 - 面试原始分（满分100）：${total}分
 - 面试成绩（加权后满分70）：${interviewScore}分
 
-请直接给出评语，不要包含分数，语言要客观专业。`
+要求：
+1. 字数控制在50-100字之间
+2. 不要包含具体分数
+3. 语言客观专业，突出优点和不足
+
+请直接给出评语。`
 
     const maxTokens = config.maxTokens || 300
 
