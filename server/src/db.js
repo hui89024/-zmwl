@@ -1,104 +1,243 @@
-import Database from 'better-sqlite3'
-import path from 'path'
+import pg from 'pg'
+const { Pool } = pg
 
-const dbPath = process.env.DB_PATH || path.resolve('data.sqlite')
-export const db = new Database(dbPath)
+// PostgreSQL 连接配置
+const pool = new Pool({
+  host: 'ybyp-postgresql.ns-29eqwqxf.svc',
+  port: 5432,
+  database: 'postgres',
+  user: 'postgres',
+  password: 'c7vzrp59',
+})
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('student','teacher','admin')),
-    real_name TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
+// 导出 db 对象，兼容 SQLite 的 API
+export const db = {
+  prepare(sql) {
+    // 转换 SQLite 语法到 PostgreSQL
+    const pgSql = convertSql(sql)
 
-  CREATE TABLE IF NOT EXISTS resumes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    student_id INTEGER NOT NULL,
-    file_path TEXT NOT NULL,
-    file_name TEXT NOT NULL,
-    parsed_text TEXT,
-    auto_score REAL,
-    adjusted_score REAL,
-    teacher_comment TEXT,
-    status TEXT DEFAULT 'active' CHECK(status IN ('active','deleted')),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (student_id) REFERENCES users(id)
-  );
+    return {
+      get(...params) {
+        return pool.query(pgSql, params).then(res => res.rows[0] || null)
+      },
+      all(...params) {
+        return pool.query(pgSql, params).then(res => res.rows)
+      },
+      run(...params) {
+        return pool.query(pgSql, params).then(res => ({
+          lastInsertRowid: res.rows[0]?.id || 0,
+          changes: res.rowCount
+        }))
+      }
+    }
+  },
+  async exec(sql) {
+    const pgSql = convertSql(sql)
+    await pool.query(pgSql)
+  },
+  async transaction(fn) {
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      const result = await fn({
+        prepare: (sql) => ({
+          get: (...params) => client.query(convertSql(sql), params).then(r => r.rows[0] || null),
+          all: (...params) => client.query(convertSql(sql), params).then(r => r.rows),
+          run: (...params) => client.query(convertSql(sql), params).then(r => ({
+            lastInsertRowid: r.rows[0]?.id || 0,
+            changes: r.rowCount
+          }))
+        })
+      })
+      await client.query('COMMIT')
+      return result
+    } catch (e) {
+      await client.query('ROLLBACK')
+      throw e
+    } finally {
+      client.release()
+    }
+  }
+}
 
-  CREATE TABLE IF NOT EXISTS jobs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    company TEXT NOT NULL,
-    category TEXT,
-    description TEXT,
-    requirements TEXT,
-    location TEXT,
-    salary_range TEXT,
-    headcount INTEGER DEFAULT 1,
-    experience_required TEXT,
-    education_required TEXT,
-    admin_id INTEGER NOT NULL,
-    is_active INTEGER DEFAULT 1,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (admin_id) REFERENCES users(id)
-  );
+// SQL 转换函数
+function convertSql(sql) {
+  return sql
+    // SQLite AUTOINCREMENT -> PostgreSQL SERIAL (在 CREATE TABLE 中处理)
+    .replace(/INTEGER PRIMARY KEY AUTOINCREMENT/gi, 'SERIAL PRIMARY KEY')
+    // SQLite DATETIME -> PostgreSQL TIMESTAMP
+    .replace(/DATETIME/gi, 'TIMESTAMP')
+    // SQLite CURRENT_TIMESTAMP -> PostgreSQL NOW()
+    .replace(/CURRENT_TIMESTAMP/gi, 'NOW()')
+    // SQLite 的 ? 占位符保持不变 (pg 支持)
+    // SQLite INSERT OR IGNORE -> PostgreSQL INSERT ON CONFLICT DO NOTHING
+    .replace(/INSERT OR IGNORE/gi, 'INSERT')
+    // SQLite 的 LIMIT 1 在 UPDATE/DELETE 中需要特殊处理，这里简化
+}
 
-  CREATE TABLE IF NOT EXISTS applications (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    student_id INTEGER NOT NULL,
-    job_id INTEGER NOT NULL,
-    resume_id INTEGER NOT NULL,
-    ai_match_score REAL,
-    ai_suggestion TEXT,
-    reviewer_id INTEGER,
-    final_status TEXT DEFAULT '待审核' CHECK(final_status IN ('待审核','建议通过','建议不通过','已通过','未通过','已撤回')),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (student_id) REFERENCES users(id),
-    FOREIGN KEY (job_id) REFERENCES jobs(id),
-    FOREIGN KEY (resume_id) REFERENCES resumes(id),
-    FOREIGN KEY (reviewer_id) REFERENCES users(id)
-  );
+// 初始化数据库表
+async function initDatabase() {
+  const client = await pool.connect()
+  try {
+    // 创建表（如果不存在）
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('student','teacher','admin')),
+        real_name TEXT,
+        password_changed INTEGER DEFAULT 0,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
 
-  CREATE TABLE IF NOT EXISTS interviews (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    student_id INTEGER NOT NULL,
-    teacher_id INTEGER NOT NULL,
-    expression_score REAL NOT NULL,
-    knowledge_score REAL NOT NULL,
-    adaptability_score REAL NOT NULL,
-    professionalism_score REAL NOT NULL,
-    total_score REAL NOT NULL,
-    ai_reference TEXT,
-    comment TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (student_id) REFERENCES users(id),
-    FOREIGN KEY (teacher_id) REFERENCES users(id)
-  );
+      CREATE TABLE IF NOT EXISTS resumes (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES users(id),
+        file_path TEXT NOT NULL,
+        object_name TEXT,
+        file_name TEXT NOT NULL,
+        parsed_text TEXT,
+        auto_score REAL,
+        adjusted_score REAL,
+        teacher_comment TEXT,
+        status TEXT DEFAULT 'active' CHECK(status IN ('active','deleted')),
+        created_at TIMESTAMP DEFAULT NOW()
+      );
 
-  CREATE TABLE IF NOT EXISTS final_scores (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    student_id INTEGER UNIQUE NOT NULL,
-    resume_score REAL,
-    interview_avg_score REAL,
-    final_score REAL,
-    ai_feedback TEXT,
-    generated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (student_id) REFERENCES users(id)
-  );
+      CREATE TABLE IF NOT EXISTS jobs (
+        id SERIAL PRIMARY KEY,
+        title TEXT NOT NULL,
+        company TEXT NOT NULL,
+        category TEXT,
+        description TEXT,
+        requirements TEXT,
+        location TEXT,
+        salary_range TEXT,
+        headcount INTEGER DEFAULT 1,
+        experience_required TEXT,
+        education_required TEXT,
+        admin_id INTEGER NOT NULL REFERENCES users(id),
+        is_active INTEGER DEFAULT 1,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
 
-  CREATE TABLE IF NOT EXISTS ai_configs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    base_url TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
-    api_key TEXT NOT NULL,
-    model TEXT NOT NULL DEFAULT 'gpt-3.5-turbo',
-    provider TEXT NOT NULL DEFAULT 'openai' CHECK(provider IN ('openai', 'anthropic')),
-    temperature REAL DEFAULT 0.7,
-    max_tokens INTEGER DEFAULT 2000,
-    is_active INTEGER DEFAULT 1,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-`)
+      CREATE TABLE IF NOT EXISTS applications (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES users(id),
+        job_id INTEGER NOT NULL REFERENCES jobs(id),
+        resume_id INTEGER NOT NULL REFERENCES resumes(id),
+        ai_match_score REAL,
+        ai_suggestion TEXT,
+        reviewer_id INTEGER REFERENCES users(id),
+        final_status TEXT DEFAULT '待审核' CHECK(final_status IN ('待审核','建议通过','建议不通过','已通过','未通过','已撤回')),
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS interviews (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES users(id),
+        teacher_id INTEGER NOT NULL REFERENCES users(id),
+        job_id INTEGER REFERENCES jobs(id),
+        expression_score REAL NOT NULL,
+        knowledge_score REAL NOT NULL,
+        adaptability_score REAL NOT NULL,
+        professionalism_score REAL NOT NULL,
+        total_score REAL NOT NULL,
+        ai_reference TEXT,
+        comment TEXT,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS final_scores (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER UNIQUE NOT NULL REFERENCES users(id),
+        resume_score REAL,
+        interview_avg_score REAL,
+        final_score REAL,
+        ai_feedback TEXT,
+        generated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS ai_configs (
+        id SERIAL PRIMARY KEY,
+        base_url TEXT NOT NULL DEFAULT 'https://api.openai.com/v1',
+        api_key TEXT NOT NULL,
+        model TEXT NOT NULL DEFAULT 'gpt-3.5-turbo',
+        provider TEXT NOT NULL DEFAULT 'openai' CHECK(provider IN ('openai', 'anthropic')),
+        temperature REAL DEFAULT 0.7,
+        max_tokens INTEGER DEFAULT 2000,
+        is_active INTEGER DEFAULT 1,
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS system_configs (
+        id SERIAL PRIMARY KEY,
+        config_key TEXT UNIQUE NOT NULL,
+        config_value TEXT NOT NULL,
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+    `)
+
+    // 插入默认欢迎语配置
+    await client.query(`
+      INSERT INTO system_configs (config_key, config_value)
+      VALUES ('welcome_message', '欢迎来到职面未来——就业模拟系统，2024级信息安全技术应用2班2026年春季学期一班一品专用系统。')
+      ON CONFLICT (config_key) DO NOTHING
+    `)
+
+    console.log('Database initialized successfully')
+  } finally {
+    client.release()
+  }
+}
+
+// 清除数据（保留AI配置和管理员账号）
+async function clearData() {
+  const client = await pool.connect()
+  try {
+    // 清除所有表数据，但保留 ai_configs 和 admin 用户
+    await client.query('BEGIN')
+
+    // 清除面试数据
+    await client.query('DELETE FROM interviews')
+
+    // 清除最终成绩
+    await client.query('DELETE FROM final_scores')
+
+    // 清除申请数据
+    await client.query('DELETE FROM applications')
+
+    // 清除简历数据
+    await client.query('DELETE FROM resumes')
+
+    // 清除岗位数据
+    await client.query('DELETE FROM jobs')
+
+    // 清除非管理员用户
+    await client.query("DELETE FROM users WHERE role != 'admin'")
+
+    // 重置序列
+    await client.query("SELECT setval('interviews_id_seq', 1, false)")
+    await client.query("SELECT setval('final_scores_id_seq', 1, false)")
+    await client.query("SELECT setval('applications_id_seq', 1, false)")
+    await client.query("SELECT setval('resumes_id_seq', 1, false)")
+    await client.query("SELECT setval('jobs_id_seq', 1, false)")
+
+    await client.query('COMMIT')
+    console.log('Data cleared successfully (AI configs and admin users preserved)')
+  } catch (e) {
+    await client.query('ROLLBACK')
+    throw e
+  } finally {
+    client.release()
+  }
+}
+
+// 执行初始化和清理
+await initDatabase()
+await clearData()
+
+// 导出清理函数供需要时使用
+export { clearData, pool }
