@@ -53,6 +53,13 @@
       @close="closeWelcome"
     />
 
+    <!-- 个人信息填写弹窗 -->
+    <ProfileModal
+      :visible="showProfileModal"
+      @close="showProfileModal = false"
+      @success="handleProfileSuccess"
+    />
+
     <!-- 使用手册弹窗 -->
     <Teleport to="body">
       <Transition name="modal">
@@ -80,6 +87,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '../utils/request.js'
 import WelcomeModal from './WelcomeModal.vue'
+import ProfileModal from './ProfileModal.vue'
 
 const role = ref(localStorage.getItem('role'))
 const user = ref({})
@@ -89,6 +97,7 @@ const showWelcome = ref(false)
 const welcomeMessage = ref('欢迎来到职面未来——就业模拟系统')
 const showHelp = ref(false)
 const showHelpOnWelcomeClose = ref(false)
+const showProfileModal = ref(false)
 
 // 使用手册内容
 const helpContent = {
@@ -446,7 +455,7 @@ const helpTitle = computed(() => {
 
 onMounted(async () => {
   try {
-    user.value = await request.get('/api/auth/me')
+    await loadUserInfo()
     // 获取欢迎语配置
     const config = await request.get('/api/system/welcome-config')
     welcomeMessage.value = config.message
@@ -464,11 +473,31 @@ onMounted(async () => {
 
 function closeWelcome() {
   showWelcome.value = false
-  // 如果是首次登录，关闭欢迎语后显示使用手册
+  // 如果是首次登录
   if (showHelpOnWelcomeClose.value) {
-    showHelp.value = true
     showHelpOnWelcomeClose.value = false
+    // 检查学生是否需要填写个人信息
+    if (role.value === 'student' && user.value && !user.value.profile_completed) {
+      showProfileModal.value = true
+    } else {
+      showHelp.value = true
+    }
   }
+}
+
+function handleProfileSuccess() {
+  showProfileModal.value = false
+  // 刷新用户信息
+  loadUserInfo()
+  // 显示使用手册
+  showHelp.value = true
+}
+
+async function loadUserInfo() {
+  try {
+    const userInfo = await request.get('/api/users/me')
+    user.value = userInfo
+  } catch {}
 }
 
 function logout() {

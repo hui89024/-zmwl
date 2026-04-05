@@ -277,12 +277,18 @@ async function delUser(id) {
 
 // 导出Excel
 function exportToExcel() {
-  const headers = ['序号', '用户名', '姓名', '角色', '密码状态']
+  const headers = ['序号', '用户名', '密码', '姓名', '角色', '专业', '擅长技能', '手机号码', '邮箱', '毕业学校', '密码状态']
   const rows = filteredUsers.value.map((u, index) => [
     index + 1,
     u.username,
+    u.initial_password || '-',
     u.real_name || '-',
     u.role === 'teacher' ? '教师' : u.role === 'admin' ? '管理员' : '学生',
+    u.major || '-',
+    u.skills || '-',
+    u.phone || '-',
+    u.email || '-',
+    u.school || '-',
     u.password_changed ? '已修改' : '默认密码'
   ])
 

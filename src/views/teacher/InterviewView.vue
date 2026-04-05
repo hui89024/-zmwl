@@ -94,6 +94,26 @@
                       <span class="info-value">{{ selected.real_name || selected.username }}</span>
                     </div>
                     <div class="info-row">
+                      <span class="info-label">毕业学校：</span>
+                      <span class="info-value">{{ selected.school || '-' }}</span>
+                    </div>
+                    <div class="info-row">
+                      <span class="info-label">专业：</span>
+                      <span class="info-value">{{ selected.major || '-' }}</span>
+                    </div>
+                    <div class="info-row">
+                      <span class="info-label">擅长技能：</span>
+                      <span class="info-value">{{ selected.skills || '-' }}</span>
+                    </div>
+                    <div class="info-row">
+                      <span class="info-label">手机号码：</span>
+                      <span class="info-value">{{ selected.phone || '-' }}</span>
+                    </div>
+                    <div class="info-row">
+                      <span class="info-label">邮箱：</span>
+                      <span class="info-value">{{ selected.email || '-' }}</span>
+                    </div>
+                    <div class="info-row">
                       <span class="info-label">简历得分：</span>
                       <span class="info-value score-highlight">{{ formatScore(selected.resume_score) }}</span>
                     </div>

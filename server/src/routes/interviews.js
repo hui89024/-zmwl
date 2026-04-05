@@ -19,7 +19,7 @@ function decodeFileName(fileName) {
 router.get('/eligible-students', authenticate, requireRole('teacher'), async (req, res, next) => {
   try {
     const rows = await db.prepare(`SELECT
-        u.id, u.username, u.real_name,
+        u.id, u.username, u.real_name, u.major, u.skills, u.phone, u.email, u.school,
         r.id as resume_id, r.file_path as resume_file_path, r.file_name as resume_file_name, r.adjusted_score as resume_score,
         j.id as job_id, j.title as job_title, j.company as job_company, j.category as job_category, j.location as job_location,
         a.id as application_id,

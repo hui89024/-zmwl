@@ -88,6 +88,13 @@ async function initDatabase() {
         role TEXT NOT NULL CHECK(role IN ('student','teacher','admin')),
         real_name TEXT,
         password_changed INTEGER DEFAULT 0,
+        initial_password TEXT,
+        major TEXT,
+        skills TEXT,
+        phone TEXT,
+        email TEXT,
+        school TEXT,
+        profile_completed INTEGER DEFAULT 0,
         created_at TIMESTAMP DEFAULT NOW()
       );
 
