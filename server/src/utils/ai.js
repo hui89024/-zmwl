@@ -156,11 +156,13 @@ export async function generateInterviewComment(scores) {
 
 请直接给出评语，不要包含分数，语言要客观专业。`
 
+    const maxTokens = config.maxTokens || 300
+
     if (config.provider === 'anthropic') {
       const client = createAIClient(config)
       const response = await client.messages.create({
         model: config.model,
-        max_tokens: 300,
+        max_tokens: maxTokens,
         messages: [{ role: 'user', content: prompt }]
       })
       return response.content?.[0]?.text?.trim() || 'AI评语生成失败'
@@ -169,8 +171,8 @@ export async function generateInterviewComment(scores) {
       const response = await client.chat.completions.create({
         model: config.model,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 300,
-        temperature: config.temperature
+        max_tokens: maxTokens,
+        temperature: config.temperature ?? 0.7
       })
       return response.choices?.[0]?.message?.content?.trim() || 'AI评语生成失败'
     }

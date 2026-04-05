@@ -242,7 +242,7 @@
     <Teleport to="body">
       <Transition name="modal">
         <div v-if="showResumeModal" class="modal-overlay" @click="showResumeModal = false">
-          <div class="modal-container resume-modal" @click.stop>
+          <div class="modal-container" @click.stop>
             <div class="modal-header">
               <h3>查看简历 - {{ selectedItem?.student_name }}</h3>
               <button class="modal-close" @click="showResumeModal = false">&times;</button>
@@ -254,12 +254,8 @@
                   下载文件
                 </button>
               </div>
-              <div class="pdf-viewer">
-                <template v-if="resumeUrl">
-                  <object :data="resumeUrl" type="application/pdf" width="100%" height="100%">
-                    <embed :src="resumeUrl" type="application/pdf" width="100%" height="100%">
-                  </object>
-                </template>
+              <div class="pdf-viewer-wrapper">
+                <PdfViewer v-if="resumeUrl" :url="resumeUrl" />
                 <div v-else class="no-file">
                   <p>无法加载简历文件</p>
                   <p class="file-path" v-if="selectedItem?.resume_file_path">路径: {{ selectedItem.resume_file_path }}</p>
@@ -325,6 +321,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import request from '../../utils/request.js'
+import PdfViewer from '../../components/PdfViewer.vue'
 
 const list = ref([])
 const selectedIds = ref([])
@@ -1069,15 +1066,11 @@ function downloadResume() {
   border-radius: 2px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   width: 100%;
-  max-width: 500px;
-  max-height: 80vh;
+  max-width: 800px;
+  max-height: 85vh;
   display: flex;
   flex-direction: column;
   animation: modal-slide-in 0.2s ease-out;
-}
-
-.modal-container.resume-modal {
-  max-width: 700px;
 }
 
 @keyframes modal-slide-in {
@@ -1223,18 +1216,11 @@ function downloadResume() {
   opacity: 0.8;
 }
 
-.pdf-viewer {
+.pdf-viewer-wrapper {
   width: 100%;
   height: 500px;
-  border: 1px solid #e6e6e6;
   border-radius: 2px;
   overflow: hidden;
-  background: #f5f5f5;
-}
-
-.pdf-viewer iframe {
-  border: none;
-  display: block;
 }
 
 .no-file {
@@ -1258,12 +1244,6 @@ function downloadResume() {
   color: #666;
   word-break: break-all;
   max-width: 100%;
-}
-
-.pdf-viewer object,
-.pdf-viewer embed {
-  border: none;
-  display: block;
 }
 
 /* 成绩修改弹窗样式 */
@@ -1372,8 +1352,7 @@ function downloadResume() {
     max-width: 80px;
   }
 
-  .modal-container,
-  .modal-container.resume-modal {
+  .modal-container {
     max-width: 100%;
     margin: 10px;
   }

@@ -33,7 +33,7 @@
             </td>
             <td class="actions">
               <button class="btn-secondary btn-xs" @click="viewResume(s)">查看简历</button>
-              <button v-if="s.interview_count === 0" class="btn-pending btn-xs" @click="selectStudent(s)">打分</button>
+              <button v-if="!s.interview_count || s.interview_count == 0" class="btn-pending btn-xs" @click="selectStudent(s)">打分</button>
               <span v-else class="status-text-scored">已评分</span>
             </td>
           </tr>
@@ -58,12 +58,8 @@
                 <span class="file-name">{{ resumeStudent.resume_file_name || '未命名' }}</span>
                 <button v-if="resumeUrl" class="btn-download" @click="downloadResume">下载文件</button>
               </div>
-              <div class="pdf-viewer">
-                <template v-if="resumeUrl">
-                  <object :data="resumeUrl" type="application/pdf" width="100%" height="100%">
-                    <embed :src="resumeUrl" type="application/pdf" width="100%" height="100%">
-                  </object>
-                </template>
+              <div class="pdf-viewer-wrapper">
+                <PdfViewer v-if="resumeUrl" :url="resumeUrl" />
                 <div v-else class="no-file">
                   <p>无法加载简历文件</p>
                   <p class="file-path" v-if="resumeStudent?.resume_file_path">路径: {{ resumeStudent.resume_file_path }}</p>
@@ -180,6 +176,7 @@
 <script setup>
 import { ref, onMounted, getCurrentInstance, computed } from 'vue'
 import request from '../../utils/request.js'
+import PdfViewer from '../../components/PdfViewer.vue'
 
 const { proxy } = getCurrentInstance()
 
@@ -294,8 +291,22 @@ async function generateAiComment() {
   }
 }
 
+// 解码文件名，处理URL编码
+function decodeFileName(fileName) {
+  if (!fileName) return '未命名'
+  try {
+    return decodeURIComponent(fileName)
+  } catch {
+    return fileName
+  }
+}
+
 function viewResume(student) {
   resumeStudent.value = student
+  // 解码文件名用于显示
+  if (resumeStudent.value.resume_file_name) {
+    resumeStudent.value.resume_file_name = decodeFileName(resumeStudent.value.resume_file_name)
+  }
   // 处理简历文件 URL
   let filePath = student.resume_file_path || ''
 
@@ -663,19 +674,11 @@ function downloadResume() {
 }
 
 /* PDF 查看器 */
-.pdf-viewer {
+.pdf-viewer-wrapper {
   width: 100%;
   height: 500px;
-  border: 1px solid #e6e6e6;
   border-radius: 2px;
   overflow: hidden;
-  background: #f5f5f5;
-}
-
-.pdf-viewer object,
-.pdf-viewer embed {
-  border: none;
-  display: block;
 }
 
 .no-file {

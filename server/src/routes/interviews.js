@@ -6,6 +6,16 @@ import { generateInterviewReference, generateInterviewComment } from '../utils/a
 
 const router = Router()
 
+// 解码文件名，处理 URL 编码
+function decodeFileName(fileName) {
+  if (!fileName) return '未命名文件'
+  try {
+    return decodeURIComponent(fileName)
+  } catch {
+    return fileName
+  }
+}
+
 router.get('/eligible-students', authenticate, requireRole('teacher'), async (req, res, next) => {
   try {
     const rows = await db.prepare(`SELECT
@@ -13,14 +23,19 @@ router.get('/eligible-students', authenticate, requireRole('teacher'), async (re
         r.id as resume_id, r.file_path as resume_file_path, r.file_name as resume_file_name, r.adjusted_score as resume_score,
         j.id as job_id, j.title as job_title, j.company as job_company, j.category as job_category, j.location as job_location,
         a.id as application_id,
-        (SELECT COUNT(*) FROM interviews i WHERE i.student_id = u.id AND (i.job_id = j.id OR i.job_id IS NULL)) as interview_count
+        (SELECT COUNT(*) FROM interviews i WHERE i.student_id = u.id AND i.job_id = j.id) as interview_count
       FROM applications a
       JOIN users u ON a.student_id = u.id
       JOIN jobs j ON a.job_id = j.id
       LEFT JOIN resumes r ON r.student_id = u.id AND r.status = 'active'
       WHERE a.final_status = '已通过'
       ORDER BY u.real_name, j.title`).all()
-    res.json(rows)
+    // 解码文件名
+    const decodedRows = rows.map(row => ({
+      ...row,
+      resume_file_name: decodeFileName(row.resume_file_name)
+    }))
+    res.json(decodedRows)
   } catch (err) { next(err) }
 })
 
@@ -59,8 +74,21 @@ router.post('/ai-comment', authenticate, requireRole('teacher'), async (req, res
       adaptability_score: adaptability_score || 0,
       professionalism_score: professionalism_score || 0
     })
+
+    // 如果返回的是错误提示，作为400错误返回
+    if (comment === 'AI not configured') {
+      return res.status(400).json({ code: 400, message: 'AI未配置，请在系统设置中配置AI服务' })
+    }
+    if (comment.startsWith('AI评语生成失败')) {
+      console.error('AI评语生成失败:', comment)
+      return res.status(400).json({ code: 400, message: comment })
+    }
+
     res.json({ comment })
-  } catch (err) { next(err) }
+  } catch (err) {
+    console.error('AI评语接口错误:', err)
+    next(err)
+  }
 })
 
 router.get('/student/:id', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {

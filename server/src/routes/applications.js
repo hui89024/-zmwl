@@ -5,6 +5,16 @@ import { evaluateJobMatch } from '../utils/ai.js'
 
 const router = Router()
 
+// 解码文件名，处理 URL 编码
+function decodeFileName(fileName) {
+  if (!fileName) return '未命名文件'
+  try {
+    return decodeURIComponent(fileName)
+  } catch {
+    return fileName
+  }
+}
+
 const COUNTABLE_STATUSES = ["'待审核'", "'建议通过'", "'建议不通过'", "'已通过'"]
 
 async function getActiveApplicationCount(studentId) {
@@ -85,7 +95,12 @@ router.get('/review', authenticate, requireRole('teacher', 'admin'), async (req,
       JOIN jobs j ON a.job_id = j.id
       JOIN resumes r ON a.resume_id = r.id
       WHERE a.final_status IN ('待审核','建议通过','建议不通过','已通过') ORDER BY a.created_at DESC`).all()
-    res.json(rows)
+    // 解码文件名
+    const decodedRows = rows.map(row => ({
+      ...row,
+      resume_file_name: decodeFileName(row.resume_file_name)
+    }))
+    res.json(decodedRows)
   } catch (err) { next(err) }
 })
 
