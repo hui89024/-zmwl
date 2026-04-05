@@ -96,8 +96,8 @@ function logout() {
 .layout { display: flex; height: 100vh; }
 .sidebar {
   width: 240px;
-  background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
-  border-right: 1px solid rgba(99, 102, 241, 0.3);
+  background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 30%, #cffafe 60%, #a5f3fc 100%);
+  border-right: 1px solid rgba(34, 211, 238, 0.3);
   display: flex;
   flex-direction: column;
   padding: 1.5rem 0;
@@ -112,10 +112,10 @@ function logout() {
   right: 0;
   bottom: 0;
   background:
-    radial-gradient(ellipse at 20% 30%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 70%, rgba(14, 165, 233, 0.1) 0%, transparent 50%),
-    linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
+    radial-gradient(ellipse at 20% 30%, rgba(34, 211, 238, 0.2) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 70%, rgba(45, 212, 191, 0.12) 0%, transparent 50%),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 20px 20px, 20px 20px;
   pointer-events: none;
 }
@@ -148,7 +148,7 @@ function logout() {
   width: 100%;
   max-width: 180px;
   height: auto;
-  filter: brightness(1.2) drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
 }
 .sidebar nav {
   position: relative;
@@ -156,7 +156,7 @@ function logout() {
 }
 .sidebar nav a {
   display: block;
-  color: rgba(255, 255, 255, 0.8);
+  color: #0f172a;
   text-decoration: none;
   padding: 0.75rem 1rem;
   margin: 4px 12px;
@@ -165,16 +165,16 @@ function logout() {
   transition: all 0.2s ease;
 }
 .sidebar nav a:hover {
-  background: rgba(99, 102, 241, 0.2);
-  color: #fff;
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+  background: rgba(34, 211, 238, 0.2);
+  color: #0891b2;
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
 }
 .sidebar nav a.router-link-active {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(14, 165, 233, 0.25) 100%);
-  color: #fff;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.25) 0%, rgba(45, 212, 191, 0.25) 100%);
+  color: #0e7490;
   font-weight: 600;
   position: relative;
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.4), inset 0 1px 0 rgba(255,255,255,0.5);
 }
 .sidebar nav a.router-link-active::before {
   content: '';
@@ -183,23 +183,22 @@ function logout() {
   top: 8px;
   bottom: 8px;
   width: 4px;
-  background: linear-gradient(180deg, #6366f1 0%, #0ea5e9 100%);
+  background: linear-gradient(180deg, #22d3ee 0%, #2dd4bf 100%);
   border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
 }
 .logout {
   margin-top: auto;
-  border-top: 1px solid rgba(99, 102, 241, 0.2);
+  border-top: 1px solid rgba(34, 211, 238, 0.25);
   padding: 1rem 1.5rem;
   position: relative;
   z-index: 1;
 }
 .user-name {
-  color: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
   font-weight: 600;
   margin-bottom: 0.5rem;
   font-size: 0.9rem;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
 }
 
 /* 3D金字塔动画 */
