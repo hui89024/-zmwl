@@ -69,7 +69,6 @@
               <div class="detail-header-row">
                 <div class="detail-logo-section">
                   <img src="/logo.png" alt="系统Logo" class="detail-logo" />
-                  <span class="detail-logo-hint">⚠️ 岗位为模拟岗位</span>
                 </div>
 
                 <!-- 标题区 -->
@@ -88,6 +87,7 @@
                 </div>
                 <div class="company-info">
                   <div class="company-name-large">{{ selectedJob.company }}</div>
+                  <div class="company-simulation-hint">⚠️ 岗位为模拟岗位</div>
                   <div class="company-location" v-if="selectedJob.location">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -691,16 +691,16 @@ async function apply(job) {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
-.detail-logo-hint {
-  font-size: 0.7rem;
+.company-simulation-hint {
+  font-size: 0.75rem;
   color: #ef4444;
   font-weight: 600;
-  white-space: nowrap;
   background: rgba(254, 242, 242, 0.95);
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem 0.75rem;
   border-radius: 6px;
   border: 1px solid #fecaca;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  display: inline-block;
+  margin-top: 0.375rem;
 }
 
 /* 标题区 */
