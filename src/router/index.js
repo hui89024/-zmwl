@@ -10,19 +10,22 @@ import TeacherScoresView from '../views/teacher/ScoresView.vue'
 import UsersView from '../views/admin/UsersView.vue'
 import AdminJobsView from '../views/admin/JobsView.vue'
 import AdminScoresView from '../views/admin/ScoresView.vue'
+import AIConfigView from '../views/admin/AIConfigView.vue'
+import WelcomeConfigView from '../views/admin/WelcomeConfigView.vue'
+import ChangePasswordView from '../views/ChangePasswordView.vue'
 import Layout from '../components/Layout.vue'
 
 function requireRole(roles) {
-  return (to, from, next) => {
+  return (to, from) => {
     const r = localStorage.getItem('role')
-    if (!r) return next('/login')
-    if (!roles.includes(r)) return next('/login')
-    next()
+    if (!r) return '/login'
+    if (!roles.includes(r)) return '/login'
   }
 }
 
 const routes = [
   { path: '/login', component: LoginView },
+  { path: '/change-password', component: ChangePasswordView },
   {
     path: '/',
     component: Layout,
@@ -43,7 +46,9 @@ const routes = [
       { path: 'teacher/scores', component: TeacherScoresView, beforeEnter: requireRole(['teacher', 'admin']) },
       { path: 'admin/users', component: UsersView, beforeEnter: requireRole(['admin']) },
       { path: 'admin/jobs', component: AdminJobsView, beforeEnter: requireRole(['admin']) },
-      { path: 'admin/scores', component: AdminScoresView, beforeEnter: requireRole(['admin']) }
+      { path: 'admin/scores', component: AdminScoresView, beforeEnter: requireRole(['admin']) },
+      { path: 'admin/ai-config', component: AIConfigView, beforeEnter: requireRole(['admin']) },
+      { path: 'admin/welcome-config', component: WelcomeConfigView, beforeEnter: requireRole(['admin']) }
     ]
   }
 ]

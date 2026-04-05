@@ -2,7 +2,7 @@ import axios from 'axios'
 
 const request = axios.create({
   baseURL: '',
-  timeout: 30000
+  timeout: 60000  // 增加超时到 60 秒，给 AI 评分留出足够时间
 })
 
 request.interceptors.request.use(config => {

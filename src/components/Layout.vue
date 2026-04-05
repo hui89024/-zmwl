@@ -1,7 +1,7 @@
 <template>
   <div class="layout">
     <aside class="sidebar">
-      <div class="logo">职面未来</div>
+      <div class="logo"><img src="/logo.png" alt="职面未来" /></div>
       <nav>
         <template v-if="role === 'student'">
           <router-link to="/student/resume">简历管理</router-link>
@@ -18,6 +18,8 @@
           <router-link to="/admin/users">用户管理</router-link>
           <router-link to="/admin/jobs">岗位管理</router-link>
           <router-link to="/admin/scores">成绩总览</router-link>
+          <router-link to="/admin/ai-config">AI模型配置</router-link>
+          <router-link to="/admin/welcome-config">欢迎语配置</router-link>
         </template>
       </nav>
       <div class="logout">
@@ -28,6 +30,11 @@
     <main class="content">
       <router-view />
     </main>
+    <WelcomeModal
+      :visible="showWelcome"
+      :message="welcomeMessage"
+      @close="closeWelcome"
+    />
   </div>
 </template>
 
@@ -35,17 +42,38 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '../utils/request.js'
+import WelcomeModal from './WelcomeModal.vue'
 
 const role = ref(localStorage.getItem('role'))
 const user = ref({})
 const router = useRouter()
 
+const showWelcome = ref(false)
+const welcomeMessage = ref('欢迎来到职面未来——就业模拟系统')
+
 onMounted(async () => {
-  try { user.value = await request.get('/api/auth/me') } catch {}
+  try {
+    user.value = await request.get('/api/auth/me')
+    // 获取欢迎语配置
+    const config = await request.get('/api/system/welcome-config')
+    welcomeMessage.value = config.message
+
+    // 检查是否是本次会话首次登录（通过localStorage标志）
+    const hasShownWelcome = sessionStorage.getItem('welcome_shown')
+    if (!hasShownWelcome) {
+      showWelcome.value = true
+      sessionStorage.setItem('welcome_shown', 'true')
+    }
+  } catch {}
 })
+
+function closeWelcome() {
+  showWelcome.value = false
+}
 
 function logout() {
   localStorage.clear()
+  sessionStorage.clear()
   router.push('/login')
 }
 </script>
@@ -62,9 +90,11 @@ function logout() {
 }
 .logo {
   padding: 0 1.5rem 1.5rem;
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: rgb(16, 137, 211);
+}
+.logo img {
+  width: 100%;
+  max-width: 180px;
+  height: auto;
 }
 .sidebar nav a {
   display: block;
