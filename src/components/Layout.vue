@@ -82,39 +82,85 @@ function logout() {
 .layout { display: flex; height: 100vh; }
 .sidebar {
   width: 240px;
-  background: #ffffff;
-  border-right: 1px solid #e8eef4;
+  background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+  border-right: 1px solid rgba(99, 102, 241, 0.3);
   display: flex;
   flex-direction: column;
   padding: 1.5rem 0;
+  position: relative;
+  overflow: hidden;
+}
+.sidebar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background:
+    radial-gradient(ellipse at 20% 30%, rgba(99, 102, 241, 0.15) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 70%, rgba(14, 165, 233, 0.1) 0%, transparent 50%),
+    linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 20px 20px, 20px 20px;
+  pointer-events: none;
+}
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    45deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.03) 50%,
+    transparent 60%
+  );
+  animation: tech-shine 8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes tech-shine {
+  0%, 100% { transform: translateX(-100%) rotate(45deg); }
+  50% { transform: translateX(100%) rotate(45deg); }
 }
 .logo {
   padding: 0 1.5rem 1.5rem;
+  position: relative;
+  z-index: 1;
 }
 .logo img {
   width: 100%;
   max-width: 180px;
   height: auto;
+  filter: brightness(1.2) drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+.sidebar nav {
+  position: relative;
+  z-index: 1;
 }
 .sidebar nav a {
   display: block;
-  color: #4a5568;
+  color: rgba(255, 255, 255, 0.8);
   text-decoration: none;
   padding: 0.75rem 1rem;
   margin: 4px 12px;
   border-radius: 12px;
   font-weight: 500;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: all 0.2s ease;
 }
 .sidebar nav a:hover {
-  background: #f0f9ff;
-  color: rgb(16, 137, 211);
+  background: rgba(99, 102, 241, 0.2);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
 }
 .sidebar nav a.router-link-active {
-  background: #f0f9ff;
-  color: rgb(16, 137, 211);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(14, 165, 233, 0.25) 100%);
+  color: #fff;
   font-weight: 600;
   position: relative;
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.4), inset 0 1px 0 rgba(255,255,255,0.1);
 }
 .sidebar nav a.router-link-active::before {
   content: '';
@@ -123,19 +169,23 @@ function logout() {
   top: 8px;
   bottom: 8px;
   width: 4px;
-  background: rgb(16, 137, 211);
+  background: linear-gradient(180deg, #6366f1 0%, #0ea5e9 100%);
   border-radius: 0 4px 4px 0;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
 }
 .logout {
   margin-top: auto;
-  border-top: 1px solid #e8eef4;
+  border-top: 1px solid rgba(99, 102, 241, 0.2);
   padding: 1rem 1.5rem;
+  position: relative;
+  z-index: 1;
 }
 .user-name {
-  color: #1a1a2e;
+  color: rgba(255, 255, 255, 0.9);
   font-weight: 600;
   margin-bottom: 0.5rem;
   font-size: 0.9rem;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
 }
 .content {
   flex: 1;

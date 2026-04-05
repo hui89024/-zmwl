@@ -65,6 +65,35 @@ async function handleLogin() {
   align-items: center;
   justify-content: center;
   background: url('/bjt.jpg') center/cover no-repeat;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 背景扫光效果 */
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.15) 50%,
+    transparent 60%
+  );
+  animation: bg-shine 6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes bg-shine {
+  0% {
+    transform: translateX(-100%) skewX(-15deg);
+  }
+  100% {
+    transform: translateX(200%) skewX(-15deg);
+  }
 }
 
 .login-card {
