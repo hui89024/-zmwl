@@ -37,7 +37,10 @@
       </div>
 
       <div class="logout">
-        <div class="user-name">{{ user?.real_name || user?.username }}</div>
+        <div class="user-info">
+          <span class="user-name">{{ user?.real_name || user?.username }}</span>
+          <button class="btn-help" @click="showHelp = true" title="使用手册">📖 使用手册</button>
+        </div>
         <button class="btn-secondary" @click="logout">退出</button>
       </div>
     </aside>
@@ -49,11 +52,31 @@
       :message="welcomeMessage"
       @close="closeWelcome"
     />
+
+    <!-- 使用手册弹窗 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showHelp" class="help-modal-overlay" @click="showHelp = false">
+          <div class="help-modal-container" @click.stop>
+            <div class="help-modal-header">
+              <h3>{{ helpTitle }} - 使用手册</h3>
+              <button class="help-modal-close" @click="showHelp = false">&times;</button>
+            </div>
+            <div class="help-modal-body">
+              <pre class="help-content">{{ currentHelpContent }}</pre>
+            </div>
+            <div class="help-modal-footer">
+              <button class="btn-primary" @click="showHelp = false">关闭</button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '../utils/request.js'
 import WelcomeModal from './WelcomeModal.vue'
@@ -64,6 +87,123 @@ const router = useRouter()
 
 const showWelcome = ref(false)
 const welcomeMessage = ref('欢迎来到职面未来——就业模拟系统')
+const showHelp = ref(false)
+
+// 使用手册内容
+const helpContent = {
+  student: `# 📚 学生端使用手册
+
+## 一、系统简介
+"职面未来"是一款就业模拟系统，帮助学生体验完整的求职流程。
+
+## 二、功能模块
+
+### 1. 简历管理
+- 上传PDF格式简历
+- 系统自动AI评分
+- 支持重新上传
+
+### 2. 岗位广场
+- 浏览所有招聘岗位
+- 按分类筛选岗位
+- 投递简历（最多5个岗位）
+
+### 3. 我的投递
+- 查看投递状态
+- 待审核状态可撤回
+- 跟踪审核进度
+
+### 4. 成绩查询
+- 查看简历得分
+- 查看面试成绩
+- 查看AI综合评价
+
+## 三、注意事项
+- 首次登录需修改密码
+- 每人最多投递5个岗位
+- 岗位满员后无法投递`,
+
+  teacher: `# 📚 教师端使用手册
+
+## 一、系统简介
+用于管理学生简历投递、进行面试评分和查看成绩。
+
+## 二、功能模块
+
+### 1. 投递复核
+- 审核学生岗位投递
+- 查看AI匹配建议
+- 单条/批量通过或拒绝
+- 导出数据为Excel
+
+### 2. 面试评分
+- 查看待面试学生
+- 查看学生简历
+- 四维度评分：
+  - 表达能力（20分）
+  - 专业知识（30分）
+  - 应变能力（30分）
+  - 职业素养（20分）
+- 生成AI评语
+
+### 3. 成绩查看
+- 查看所有学生成绩
+- 简历得分、面试成绩、最终得分
+- 筛选和搜索功能
+
+## 三、评分标准
+- 优秀：90分以上
+- 良好：80-89分
+- 中等：70-79分
+- 及格：60-69分
+- 不及格：60分以下`,
+
+  admin: `# 📚 管理员端使用手册
+
+## 一、系统简介
+用于系统整体管理，包括用户、岗位、成绩、配置等。
+
+## 二、功能模块
+
+### 1. 用户管理
+- 添加/编辑/删除用户
+- 分配角色（学生/教师/管理员）
+- 重置用户密码
+
+### 2. 岗位管理
+- 发布招聘岗位
+- 编辑岗位信息
+- 启用/停用岗位
+
+### 3. 成绩总览
+- 查看所有学生成绩
+- 导出成绩数据
+- 数据分析
+
+### 4. AI模型配置
+- 配置AI服务商
+- 设置API密钥
+- 调整模型参数
+- 测试连接
+
+### 5. 欢迎语配置
+- 设置登录欢迎语
+- 个性化系统提示
+
+## 三、注意事项
+- 谨慎分配管理员权限
+- 定期备份数据
+- API密钥妥善保管`
+}
+
+const currentHelpContent = computed(() => {
+  return helpContent[role.value] || helpContent.student
+})
+
+const helpTitle = computed(() => {
+  const titles = { student: '学生端', teacher: '教师端', admin: '管理员端' }
+  return titles[role.value] || '使用手册'
+})
 
 onMounted(async () => {
   try {
@@ -194,12 +334,6 @@ function logout() {
   position: relative;
   z-index: 1;
 }
-.user-name {
-  color: #0f172a;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-  font-size: 0.9rem;
-}
 
 /* 3D金字塔动画 */
 .pyramid-container {
@@ -285,5 +419,219 @@ function logout() {
   padding: 2rem;
   overflow: auto;
   background: #f4f7fb;
+}
+
+/* 用户信息区域 */
+.user-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0.5rem;
+}
+
+.user-name {
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.btn-help {
+  position: relative;
+  width: auto;
+  height: 32px;
+  padding: 0 12px;
+  outline: none;
+  transition: 0.1s;
+  background-color: rgba(34, 211, 238, 0.15);
+  border: 2px solid #0891b2;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0891b2;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  clip-path: polygon(10% 0%, 90% 0%, 100% 30%, 100% 70%, 90% 100%, 10% 100%, 0% 70%, 0% 30%);
+  box-shadow: inset 0px 0px 8px rgba(8, 145, 178, 0.3);
+  white-space: nowrap;
+}
+
+.btn-help:hover {
+  background-color: rgba(34, 211, 238, 0.3);
+  border-color: #0e7490;
+  color: #0e7490;
+  box-shadow: inset 0px 0px 12px rgba(14, 116, 144, 0.5);
+}
+
+/* 使用手册弹窗样式 */
+.help-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.help-modal-container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 100%;
+  max-width: 600px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  animation: help-modal-slide 0.3s ease-out;
+}
+
+@keyframes help-modal-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.help-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e8eef4;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 12px 12px 0 0;
+}
+
+.help-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.help-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+}
+
+.help-modal-close:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #0f172a;
+}
+
+.help-modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.help-content {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #334155;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.help-content h1,
+.help-content h2,
+.help-content h3 {
+  color: #0f172a;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.help-content h1 {
+  font-size: 20px;
+  border-bottom: 2px solid #e0f2fe;
+  padding-bottom: 8px;
+}
+
+.help-content h2 {
+  font-size: 16px;
+  color: #0891b2;
+}
+
+.help-content h3 {
+  font-size: 14px;
+  color: #0e7490;
+}
+
+.help-content ul {
+  padding-left: 20px;
+}
+
+.help-content li {
+  margin-bottom: 4px;
+}
+
+.help-modal-footer {
+  display: flex;
+  justify-content: center;
+  padding: 16px 20px;
+  border-top: 1px solid #e8eef4;
+}
+
+.btn-primary {
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  background: linear-gradient(135deg, #22d3ee 0%, #2dd4bf 100%);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(34, 211, 238, 0.4);
+}
+
+/* Transition animations */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+
+.modal-enter-active .help-modal-container,
+.modal-leave-active .help-modal-container {
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.modal-enter-from .help-modal-container,
+.modal-leave-to .help-modal-container {
+  opacity: 0;
+  transform: translateY(-30px) scale(0.95);
 }
 </style>
