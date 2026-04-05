@@ -24,16 +24,30 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, getCurrentInstance } from 'vue'
 import request from '../../utils/request.js'
+
+const { proxy } = getCurrentInstance()
 
 const list = ref([])
 onMounted(() => load())
-async function load() { list.value = await request.get('/api/applications') }
+async function load() {
+  try {
+    const res = await request.get('/api/applications')
+    list.value = Array.isArray(res) ? res : (res.data || res.items || [])
+  } catch (error) {
+    console.error('加载投递记录失败:', error)
+    list.value = []
+  }
+}
 async function withdraw(id) {
-  if (!confirm('确定撤销？')) return
-  await request.post(`/api/applications/${id}/withdraw`)
-  load()
+  try {
+    await proxy.$confirm('确定撤销该投递吗？')
+    await request.post(`/api/applications/${id}/withdraw`)
+    load()
+  } catch {
+    // 用户取消
+  }
 }
 function canWithdraw(status) {
   return ['待审核', '建议通过', '建议不通过'].includes(status)
