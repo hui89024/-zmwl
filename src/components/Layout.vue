@@ -22,6 +22,20 @@
           <router-link to="/admin/welcome-config">欢迎语配置</router-link>
         </template>
       </nav>
+
+      <!-- 3D金字塔动画 -->
+      <div class="pyramid-container">
+        <div class="pyramid-loader">
+          <div class="wrapper">
+            <span class="side side1"></span>
+            <span class="side side2"></span>
+            <span class="side side3"></span>
+            <span class="side side4"></span>
+            <span class="shadow"></span>
+          </div>
+        </div>
+      </div>
+
       <div class="logout">
         <div class="user-name">{{ user?.real_name || user?.username }}</div>
         <button class="btn-secondary" @click="logout">退出</button>
@@ -186,6 +200,86 @@ function logout() {
   margin-bottom: 0.5rem;
   font-size: 0.9rem;
   text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+/* 3D金字塔动画 */
+.pyramid-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem 0;
+  position: relative;
+  z-index: 1;
+}
+
+.pyramid-loader {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  display: block;
+  transform-style: preserve-3d;
+  transform: rotateX(-20deg);
+}
+
+.pyramid-loader .wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: pyramid-spin 4s linear infinite;
+}
+
+@keyframes pyramid-spin {
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+.pyramid-loader .wrapper .side {
+  width: 35px;
+  height: 35px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: auto;
+  transform-origin: center top;
+  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+}
+
+.pyramid-loader .wrapper .side1 {
+  transform: rotateZ(-30deg) rotateY(90deg);
+  background: conic-gradient(#2BDEAC, #F028FD, #D8CCE6, #2F2585);
+}
+
+.pyramid-loader .wrapper .side2 {
+  transform: rotateZ(30deg) rotateY(90deg);
+  background: conic-gradient(#2F2585, #D8CCE6, #F028FD, #2BDEAC);
+}
+
+.pyramid-loader .wrapper .side3 {
+  transform: rotateX(30deg);
+  background: conic-gradient(#2F2585, #D8CCE6, #F028FD, #2BDEAC);
+}
+
+.pyramid-loader .wrapper .side4 {
+  transform: rotateX(-30deg);
+  background: conic-gradient(#2BDEAC, #F028FD, #D8CCE6, #2F2585);
+}
+
+.pyramid-loader .wrapper .shadow {
+  width: 30px;
+  height: 30px;
+  background: #8B5AD5;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: auto;
+  transform: rotateX(90deg) translateZ(-20px);
+  filter: blur(6px);
 }
 .content {
   flex: 1;
