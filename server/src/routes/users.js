@@ -53,7 +53,34 @@ router.put('/:id', authenticate, requireRole('admin'), async (req, res, next) =>
 
 router.delete('/:id', authenticate, requireRole('admin'), async (req, res, next) => {
   try {
-    await db.prepare('DELETE FROM users WHERE id = $1').run(req.params.id)
+    const userId = req.params.id
+
+    // 使用事务删除关联记录和用户
+    await db.transaction(async (t) => {
+      // 1. 删除面试记录
+      await t.prepare('DELETE FROM interviews WHERE student_id = $1 OR teacher_id = $1').run(userId)
+
+      // 2. 删除最终成绩
+      await t.prepare('DELETE FROM final_scores WHERE student_id = $1').run(userId)
+
+      // 3. 删除申请记录（需要先删除关联的interviews，上面已处理）
+      await t.prepare('DELETE FROM applications WHERE student_id = $1 OR reviewer_id = $1').run(userId)
+
+      // 4. 删除简历记录
+      await t.prepare('DELETE FROM resumes WHERE student_id = $1').run(userId)
+
+      // 5. 删除用户创建的岗位（可选，根据业务需求）
+      // 如果有岗位关联，先处理岗位下的申请
+      const jobs = await t.prepare('SELECT id FROM jobs WHERE admin_id = $1').all(userId)
+      for (const job of jobs) {
+        await t.prepare('DELETE FROM applications WHERE job_id = $1').run(job.id)
+      }
+      await t.prepare('DELETE FROM jobs WHERE admin_id = $1').run(userId)
+
+      // 6. 最后删除用户
+      await t.prepare('DELETE FROM users WHERE id = $1').run(userId)
+    })
+
     res.json({ message: 'User deleted' })
   } catch (err) { next(err) }
 })
