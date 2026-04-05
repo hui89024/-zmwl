@@ -87,7 +87,6 @@
                 </div>
                 <div class="company-info">
                   <div class="company-name-large">{{ selectedJob.company }}</div>
-                  <div class="company-simulation-hint">⚠️ 岗位为模拟岗位</div>
                   <div class="company-location" v-if="selectedJob.location">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -95,6 +94,7 @@
                     </svg>
                     {{ selectedJob.location }}
                   </div>
+                  <div class="company-simulation-hint" style="margin-top: 0.375rem;">⚠️ 岗位为模拟岗位</div>
                 </div>
               </div>
 
@@ -700,7 +700,6 @@ async function apply(job) {
   border-radius: 6px;
   border: 1px solid #fecaca;
   display: inline-block;
-  margin-top: 0.375rem;
 }
 
 /* 标题区 */
