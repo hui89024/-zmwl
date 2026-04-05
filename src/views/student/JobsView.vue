@@ -680,21 +680,18 @@ async function apply(job) {
 }
 
 .detail-logo-wrapper {
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+  width: 56px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
 }
 
 .detail-logo {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
 .detail-logo-hint {
@@ -713,7 +710,7 @@ async function apply(job) {
 .detail-title-section {
   margin-bottom: 1.5rem;
   padding-top: 0.5rem;
-  padding-left: 100px; /* 为左上角Logo留出空间 */
+  padding-left: 80px; /* 为左上角Logo留出空间 */
 }
 
 .detail-job-title {
