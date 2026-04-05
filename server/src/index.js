@@ -13,6 +13,7 @@ import applicationsRouter from './routes/applications.js'
 import interviewsRouter from './routes/interviews.js'
 import scoresRouter from './routes/scores.js'
 import aiConfigRouter from './routes/ai-config.js'
+import systemRouter from './routes/system.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -21,7 +22,7 @@ export function createApp() {
   const application = express()
   application.use(cors())
   application.use(express.json())
-  application.use('/uploads', express.static(path.resolve(process.env.UPLOAD_DIR || './uploads')))
+  // 本地存储已禁用，仅使用对象存储
   application.get('/api/health', (req, res) => res.json({ ok: true }))
   application.use('/api/auth', authRouter)
   application.use('/api/users', usersRouter)
@@ -31,6 +32,7 @@ export function createApp() {
   application.use('/api/interviews', interviewsRouter)
   application.use('/api/scores', scoresRouter)
   application.use('/api/admin', aiConfigRouter)
+  application.use('/api/system', systemRouter)
   application.use(errorHandler)
   return application
 }

@@ -7,18 +7,23 @@ const router = Router()
 
 const COUNTABLE_STATUSES = ["'待审核'", "'建议通过'", "'建议不通过'", "'已通过'"]
 
-function getActiveApplicationCount(studentId) {
-  const row = db.prepare(`SELECT COUNT(*) as count FROM applications WHERE student_id = ? AND final_status IN (${COUNTABLE_STATUSES.join(',')})`).get(studentId)
+async function getActiveApplicationCount(studentId) {
+  const row = await db.prepare(`SELECT COUNT(*) as count FROM applications WHERE student_id = $1 AND final_status IN (${COUNTABLE_STATUSES.join(',')})`).get(studentId)
   return row.count
 }
 
-router.get('/', authenticate, requireRole('student'), (req, res, next) => {
+async function getJobApplicationCount(jobId) {
+  const row = await db.prepare(`SELECT COUNT(*) as count FROM applications WHERE job_id = $1 AND final_status IN (${COUNTABLE_STATUSES.join(',')})`).get(jobId)
+  return row.count
+}
+
+router.get('/', authenticate, requireRole('student'), async (req, res, next) => {
   try {
-    const rows = db.prepare(`SELECT a.*, j.title as job_title, j.company as job_company, r.file_name as resume_name
+    const rows = await db.prepare(`SELECT a.*, j.title as job_title, j.company as job_company, r.file_name as resume_name
       FROM applications a
       JOIN jobs j ON a.job_id = j.id
       JOIN resumes r ON a.resume_id = r.id
-      WHERE a.student_id = ? ORDER BY a.created_at DESC`).all(req.user.id)
+      WHERE a.student_id = $1 ORDER BY a.created_at DESC`).all(req.user.id)
     res.json(rows)
   } catch (err) { next(err) }
 })
@@ -26,55 +31,74 @@ router.get('/', authenticate, requireRole('student'), (req, res, next) => {
 router.post('/', authenticate, requireRole('student'), async (req, res, next) => {
   try {
     const { job_id, resume_id } = req.body
-    if (getActiveApplicationCount(req.user.id) >= 5) {
-      return res.status(400).json({ code: 400, message: '最多同时投递 5 个岗位' })
+    if (await getActiveApplicationCount(req.user.id) >= 5) {
+      return res.status(400).json({ code: 400, message: '同学！简历投递上限，每人最多投递5次' })
     }
-    const resume = db.prepare("SELECT * FROM resumes WHERE id = ? AND student_id = ? AND status = 'active'").get(resume_id, req.user.id)
+    const resume = await db.prepare("SELECT * FROM resumes WHERE id = $1 AND student_id = $2 AND status = 'active'").get(resume_id, req.user.id)
     if (!resume) return res.status(400).json({ code: 400, message: '简历无效' })
-    const job = db.prepare('SELECT * FROM jobs WHERE id = ?').get(job_id)
+    const job = await db.prepare('SELECT * FROM jobs WHERE id = $1').get(job_id)
     if (!job) return res.status(404).json({ code: 404, message: '岗位不存在' })
-    const match = await evaluateJobMatch(resume.parsed_text, job)
-    const status = match.pass_recommendation ? '建议通过' : '建议不通过'
-    const result = db.prepare('INSERT INTO applications (student_id, job_id, resume_id, ai_match_score, ai_suggestion, final_status) VALUES (?, ?, ?, ?, ?, ?)').run(
-      req.user.id, job_id, resume_id, match.match_score, match.suggestion, status
+    // 检查岗位投递人数是否已满
+    const jobAppCount = await getJobApplicationCount(job_id)
+    if (jobAppCount >= job.headcount) {
+      return res.status(400).json({ code: 400, message: '该岗位投递已满，请投递其他岗位！' })
+    }
+
+    // 先插入记录，初始状态为待审核
+    const result = await db.prepare('INSERT INTO applications (student_id, job_id, resume_id, ai_match_score, ai_suggestion, final_status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id').run(
+      req.user.id, job_id, resume_id, null, null, '待审核'
     )
-    res.status(201).json({ id: result.lastInsertRowid, status, match })
+
+    // AI评估改为异步进行，不阻塞响应
+    evaluateJobMatch(resume.parsed_text, job).then(async match => {
+      const status = match.pass_recommendation ? '建议通过' : '建议不通过'
+      await db.prepare('UPDATE applications SET ai_match_score = $1, ai_suggestion = $2, final_status = $3 WHERE id = $4').run(
+        match.match_score, match.suggestion, status, result.lastInsertRowid
+      )
+    }).catch(err => {
+      console.error('AI评估失败:', err)
+      // AI评估失败时保持待审核状态
+    })
+
+    // 立即返回成功响应
+    res.status(201).json({ id: result.lastInsertRowid, status: '待审核', message: '投递成功，AI评估中' })
   } catch (err) { next(err) }
 })
 
-router.post('/:id/withdraw', authenticate, requireRole('student'), (req, res, next) => {
+router.post('/:id/withdraw', authenticate, requireRole('student'), async (req, res, next) => {
   try {
-    const appRecord = db.prepare('SELECT * FROM applications WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id)
+    const appRecord = await db.prepare('SELECT * FROM applications WHERE id = $1 AND student_id = $2').get(req.params.id, req.user.id)
     if (!appRecord) return res.status(404).json({ code: 404, message: 'Not found' })
     if (!['待审核', '建议通过', '建议不通过'].includes(appRecord.final_status)) {
       return res.status(400).json({ code: 400, message: '当前状态不可撤销' })
     }
-    db.prepare("UPDATE applications SET final_status = '已撤回' WHERE id = ?").run(req.params.id)
+    await db.prepare("UPDATE applications SET final_status = '已撤回' WHERE id = $1").run(req.params.id)
     res.json({ message: 'Withdrawn' })
   } catch (err) { next(err) }
 })
 
-router.get('/review', authenticate, requireRole('teacher', 'admin'), (req, res, next) => {
+router.get('/review', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
-    const rows = db.prepare(`SELECT a.*, u.real_name as student_name, j.title as job_title, j.company as job_company
+    const rows = await db.prepare(`SELECT a.*, u.real_name as student_name, j.title as job_title, j.company as job_company, j.requirements as job_requirements, r.id as resume_id, r.file_name as resume_file_name, r.file_path as resume_file_path, r.parsed_text as resume_content, r.adjusted_score as resume_score
       FROM applications a
       JOIN users u ON a.student_id = u.id
       JOIN jobs j ON a.job_id = j.id
-      WHERE a.final_status IN ('待审核','建议通过','建议不通过') ORDER BY a.created_at DESC`).all()
+      JOIN resumes r ON a.resume_id = r.id
+      WHERE a.final_status IN ('待审核','建议通过','建议不通过','已通过') ORDER BY a.created_at DESC`).all()
     res.json(rows)
   } catch (err) { next(err) }
 })
 
-router.post('/:id/review', authenticate, requireRole('teacher', 'admin'), (req, res, next) => {
+router.post('/:id/review', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
     const { action } = req.body
-    const appRecord = db.prepare('SELECT * FROM applications WHERE id = ?').get(req.params.id)
+    const appRecord = await db.prepare('SELECT * FROM applications WHERE id = $1').get(req.params.id)
     if (!appRecord) return res.status(404).json({ code: 404, message: 'Not found' })
     if (!['待审核', '建议通过', '建议不通过'].includes(appRecord.final_status)) {
       return res.status(400).json({ code: 400, message: '当前状态不可复核' })
     }
     const nextStatus = action === 'pass' ? '已通过' : '未通过'
-    db.prepare('UPDATE applications SET final_status = ?, reviewer_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(nextStatus, req.user.id, req.params.id)
+    await db.prepare('UPDATE applications SET final_status = $1, reviewer_id = $2, updated_at = NOW() WHERE id = $3').run(nextStatus, req.user.id, req.params.id)
     res.json({ message: 'Reviewed', status: nextStatus })
   } catch (err) { next(err) }
 })
