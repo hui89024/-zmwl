@@ -67,8 +67,10 @@
             <div class="detail-content" v-if="selectedJob">
               <!-- 左上角Logo和提示 -->
               <div class="detail-logo-section">
-                <img src="/logo.png" alt="系统Logo" class="detail-logo" />
-                <span class="detail-logo-hint">岗位为模拟岗位</span>
+                <div class="detail-logo-wrapper">
+                  <img src="/logo.png" alt="系统Logo" class="detail-logo" />
+                </div>
+                <span class="detail-logo-hint">⚠️ 岗位为模拟岗位</span>
               </div>
 
               <!-- 标题区 -->
@@ -667,39 +669,51 @@ async function apply(job) {
 
 /* 左上角Logo区域 */
 .detail-logo-section {
+  position: absolute;
+  top: 1rem;
+  left: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.375rem;
-  margin-bottom: 1rem;
-  align-self: flex-start;
+  gap: 0.5rem;
+  z-index: 10;
+}
+
+.detail-logo-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
 }
 
 .detail-logo {
-  width: 48px;
-  height: 48px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  border-radius: 10px;
-  background: white;
-  padding: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .detail-logo-hint {
-  font-size: 0.7rem;
-  color: #94a3b8;
-  font-weight: 500;
+  font-size: 0.75rem;
+  color: #ef4444;
+  font-weight: 600;
   white-space: nowrap;
-  background: rgba(248, 250, 252, 0.9);
-  padding: 0.125rem 0.5rem;
-  border-radius: 4px;
-  border: 1px solid #e2e8f0;
+  background: rgba(254, 242, 242, 0.95);
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 /* 标题区 */
 .detail-title-section {
   margin-bottom: 1.5rem;
   padding-top: 0.5rem;
+  padding-left: 100px; /* 为左上角Logo留出空间 */
 }
 
 .detail-job-title {
