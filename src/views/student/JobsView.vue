@@ -3,7 +3,7 @@
     <h2 class="page-title">岗位广场</h2>
     <div class="warning-banner">
       <span class="warning-icon">⚠️</span>
-      <span class="warning-text">岗位列表内的岗位信息均为模拟信息，切勿带入显示！！</span>
+      <span class="warning-text">岗位列表内的岗位信息均为模拟信息，切勿带入现实！！</span>
     </div>
     <div class="card filters">
       <input class="input" v-model="category" placeholder="分类筛选" />
