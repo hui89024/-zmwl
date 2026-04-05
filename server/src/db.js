@@ -235,9 +235,8 @@ async function clearData() {
   }
 }
 
-// 执行初始化和清理
+// 执行初始化
 await initDatabase()
-await clearData()
 
-// 导出清理函数供需要时使用
+// 导出清理函数供需要时使用（仅在需要时手动调用）
 export { clearData, pool }
