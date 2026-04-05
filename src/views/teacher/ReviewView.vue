@@ -72,6 +72,9 @@
       </div>
       <div class="toolbar-actions">
         <span class="result-count">共 {{ filteredList.length }} 条记录</span>
+        <button class="btn-secondary" @click="exportToExcel">
+          <span class="export-icon">📊</span> 导出Excel
+        </button>
         <div class="batch-actions" v-if="selectedIds.length > 0">
           <span class="selected-count">已选 {{ selectedIds.length }} 项</span>
           <button class="btn-success" @click="batchReview('pass')">批量通过</button>
@@ -637,6 +640,53 @@ function downloadResume() {
   link.click()
   document.body.removeChild(link)
 }
+
+// 导出为Excel (CSV格式)
+function exportToExcel() {
+  if (filteredList.value.length === 0) {
+    alert('没有数据可导出')
+    return
+  }
+
+  // 表头
+  const headers = ['姓名', '公司', '岗位', '简历评分', '是否通过']
+
+  // 数据行
+  const rows = filteredList.value.map(item => [
+    item.student_name || '',
+    item.job_company || '',
+    item.job_title || '',
+    item.resume_score || '-',
+    item.final_status === '已通过' ? '是' : '否'
+  ])
+
+  // 构建CSV内容
+  const csvContent = [
+    headers.join(','),
+    ...rows.map(row => row.map(cell => {
+      // 处理包含逗号或引号的单元格
+      const cellStr = String(cell || '')
+      if (cellStr.includes(',') || cellStr.includes('"') || cellStr.includes('\n')) {
+        return `"${cellStr.replace(/"/g, '""')}"`
+      }
+      return cellStr
+    }).join(','))
+  ].join('\n')
+
+  // 添加BOM以支持中文
+  const BOM = '\uFEFF'
+  const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
+
+  // 下载文件
+  const link = document.createElement('a')
+  const timestamp = new Date().toLocaleDateString().replace(/\//g, '-')
+  link.href = URL.createObjectURL(blob)
+  link.download = `投递复核数据_${timestamp}.csv`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(link.href)
+}
 </script>
 
 <style scoped>
@@ -723,6 +773,11 @@ function downloadResume() {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* 导出按钮 */
+.export-icon {
+  margin-right: 4px;
 }
 
 .selected-count {
