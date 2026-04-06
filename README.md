@@ -1,22 +1,83 @@
-# Vue.js Web Application Example
+# 职面未来 - 校园招聘管理系统
 
-This is a modern Vue.js 3 frontend application example that demonstrates a basic web application setup with Vite.
+一个面向高校就业服务的招聘管理平台，支持学生投递简历、教师面试评分、管理员统一管理。
 
-## Project Description
+## 功能模块
 
-This project creates a responsive single-page application using Vue.js 3 and Vite. The application demonstrates Vue's component structure, reactivity system, and styling capabilities. The development server listens on port 3000 and provides hot module replacement for a smooth development experience.
+### 学生端
+- 简历管理 - 创建和维护个人简历
+- 岗位广场 - 浏览和申请职位
+- 我的投递 - 查看投递状态
+- 成绩查询 - 查询面试成绩
 
-## Environment
+### 教师端
+- 投递复核 - 审核学生简历投递
+- 面试评分 - 记录面试评分
+- 成绩查看 - 查看学生成绩
 
-This project runs on a Debian 12 system with Node.js and Vue.js 3.4.29, which is pre-configured in the Devbox environment. You don't need to worry about setting up Node.js, npm, or Vue dependencies yourself. The development environment includes all necessary tools for building and running Vue applications, including Vite for fast development and optimized builds. If you need to make adjustments to match your specific requirements, you can modify the configuration files accordingly.
+### 管理员端
+- 用户管理 - 管理学生、教师账号
+- 岗位管理 - 发布和管理招聘职位
+- 成绩总览 - 查看所有成绩数据
+- 操作日志 - 审计系统操作记录
+- AI配置 - 配置AI岗位匹配功能
+- 欢迎语配置 - 自定义首页欢迎信息
 
-## Project Execution
+## 技术栈
 
-**Development mode:** For normal development environment, simply enter Devbox and run `bash entrypoint.sh` in the terminal. This will start the Vite development server with hot-reload enabled.
+- **前端**: Vue.js 3 + Vite + Vue Router
+- **后端**: Node.js + Express
+- **数据库**: SQLite3
+- **UI风格**: Layui 设计规范
 
-**Production mode:** After release, the project will be automatically packaged into a Docker image and deployed according to the `entrypoint.sh` script with production parameters (run `bash entrypoint.sh production`). This will build optimized static files and serve them using Vite's preview server.
+## 项目结构
 
+```
+├── src/                  # 前端源码
+│   ├── views/            # 页面视图
+│   │   ├── student/      # 学生端页面
+│   │   ├── teacher/      # 教师端页面
+│   │   └── admin/        # 管理员端页面
+│   ├── components/       # 公共组件
+│   ├── router/           # 路由配置
+│   └── utils/            # 工具函数
+├── server/               # 后端服务
+│   └── src/
+│       ├── routes/       # API路由
+│       └── middleware/   # 中间件
+├── docs/                 # 使用手册
+├── dist/                 # 构建产物
+└── public/               # 静态资源
+```
 
-DevBox: Code. Build. Deploy. We've Got the Rest.
+## 快速开始
 
-With DevBox, you can focus entirely on writing great code while we handle the infrastructure, scaling, and deployment. Seamless development from start to production. 
+### 开发环境
+
+```bash
+# 启动开发服务器
+bash entrypoint.sh
+```
+
+前端开发服务器: http://localhost:3000
+后端API服务器: http://localhost:3001
+
+### 生产部署
+
+```bash
+# 构建生产版本
+bash entrypoint.sh production
+```
+
+## 文档
+
+- [学生端使用手册](docs/学生端使用手册.md)
+- [教师端使用手册](docs/教师端使用手册.md)
+- [管理员端使用手册](docs/管理员端使用手册.md)
+
+## 最近更新
+
+- 新增操作日志功能
+- 重构UI风格（Layui设计规范）
+- 新增隐私政策和用户协议
+- 优化移动端适配
