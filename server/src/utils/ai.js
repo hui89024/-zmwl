@@ -249,3 +249,96 @@ export async function testAIConnection(config) {
     return { success: true, model: response.model || config.model }
   }
 }
+
+export async function analyzeJobMatch(resumeText, job) {
+  const config = await getActiveConfig()
+  if (!config) return { match_score: 60, match_label: '一般', match_reason: 'AI 未配置' }
+
+  try {
+    const prompt = `你是一位资深 HR，请根据以下简历和岗位信息评估匹配度。
+
+简历内容：
+${resumeText.slice(0, 3000)}
+
+岗位信息：
+- 名称：${job.title}
+- 公司：${job.company}
+- 要求：${job.requirements || '无'}
+- 职责：${job.description || '无'}
+- 经验要求：${job.experience_required || '无'}
+- 学历要求：${job.education_required || '无'}
+
+请以 JSON 格式返回，字段说明：
+- match_score: 0-100的整数，表示匹配分数
+- match_label: 根据分数选择"强烈推荐"(>=85)、"较适合"(70-84)、"一般"(50-69)、"不太适合"(<50)
+- match_reason: 一句话简述匹配理由，不超过30字
+
+示例输出：
+{
+  "match_score": 88,
+  "match_label": "强烈推荐",
+  "match_reason": "技术栈完全匹配，有3年相关经验"
+}`
+
+    const maxTokens = config.maxTokens || 512
+    let result
+
+    if (config.provider === 'anthropic') {
+      const client = createAIClient(config)
+      const response = await client.messages.create({
+        model: config.model,
+        max_tokens: maxTokens,
+        messages: [{ role: 'user', content: prompt }]
+      })
+      const textContent = response.content?.[0]?.text
+      if (!textContent) throw new Error('Empty response')
+      result = parseMatchResponse(textContent)
+    } else {
+      const client = createAIClient(config)
+      const response = await client.chat.completions.create({
+        model: config.model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: maxTokens,
+        temperature: config.temperature
+      })
+      const textContent = response.choices?.[0]?.message?.content
+      if (!textContent) throw new Error('Empty response')
+      result = parseMatchResponse(textContent)
+    }
+
+    return result
+  } catch (err) {
+    console.error('Analyze job match error:', err)
+    return { match_score: 60, match_label: '一般', match_reason: 'AI 分析失败' }
+  }
+}
+
+function parseMatchResponse(text) {
+  try {
+    const json = text.match(/\{[\s\S]*\}/)
+    if (json) {
+      const data = JSON.parse(json[0])
+      // 验证并规范化数据
+      let score = parseInt(data.match_score) || 60
+      score = Math.max(0, Math.min(100, score))
+
+      let label = data.match_label
+      if (!['强烈推荐', '较适合', '一般', '不太适合'].includes(label)) {
+        // 根据分数重新计算标签
+        if (score >= 85) label = '强烈推荐'
+        else if (score >= 70) label = '较适合'
+        else if (score >= 50) label = '一般'
+        else label = '不太适合'
+      }
+
+      return {
+        match_score: score,
+        match_label: label,
+        match_reason: (data.match_reason || '暂无匹配说明').slice(0, 50)
+      }
+    }
+  } catch (e) {
+    console.error('Parse match response error:', e)
+  }
+  return { match_score: 60, match_label: '一般', match_reason: '解析失败' }
+}
