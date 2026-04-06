@@ -12,6 +12,7 @@ import AdminJobsView from '../views/admin/JobsView.vue'
 import AdminScoresView from '../views/admin/ScoresView.vue'
 import AIConfigView from '../views/admin/AIConfigView.vue'
 import WelcomeConfigView from '../views/admin/WelcomeConfigView.vue'
+import LogsView from '../views/admin/LogsView.vue'
 import ChangePasswordView from '../views/ChangePasswordView.vue'
 import Layout from '../components/Layout.vue'
 
@@ -48,7 +49,8 @@ const routes = [
       { path: 'admin/jobs', component: AdminJobsView, beforeEnter: requireRole(['admin']) },
       { path: 'admin/scores', component: AdminScoresView, beforeEnter: requireRole(['admin']) },
       { path: 'admin/ai-config', component: AIConfigView, beforeEnter: requireRole(['admin']) },
-      { path: 'admin/welcome-config', component: WelcomeConfigView, beforeEnter: requireRole(['admin']) }
+      { path: 'admin/welcome-config', component: WelcomeConfigView, beforeEnter: requireRole(['admin']) },
+      { path: 'admin/logs', component: LogsView, beforeEnter: requireRole(['admin']) }
     ]
   }
 ]
