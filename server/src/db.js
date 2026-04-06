@@ -185,6 +185,25 @@ async function initDatabase() {
         config_value TEXT NOT NULL,
         updated_at TIMESTAMP DEFAULT NOW()
       );
+
+      CREATE TABLE IF NOT EXISTS operation_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        username TEXT NOT NULL,
+        role TEXT NOT NULL,
+        action TEXT NOT NULL,
+        target_type TEXT,
+        target_id INTEGER,
+        target_name TEXT,
+        details JSONB,
+        ip_address TEXT,
+        user_agent TEXT,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_operation_logs_user_id ON operation_logs(user_id);
+      CREATE INDEX IF NOT EXISTS idx_operation_logs_action ON operation_logs(action);
+      CREATE INDEX IF NOT EXISTS idx_operation_logs_created_at ON operation_logs(created_at);
     `)
 
     // 插入默认欢迎语配置
@@ -192,6 +211,24 @@ async function initDatabase() {
       INSERT INTO system_configs (config_key, config_value)
       VALUES ('welcome_message', '欢迎来到职面未来——就业模拟系统，2024级信息安全技术应用2班2026年春季学期一班一品专用系统。')
       ON CONFLICT (config_key) DO NOTHING
+    `)
+
+    // 创建简历岗位匹配度表
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS job_resume_matches (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        match_score INTEGER NOT NULL CHECK (match_score >= 0 AND match_score <= 100),
+        match_label TEXT NOT NULL CHECK (match_label IN ('强烈推荐', '较适合', '一般', '不太适合')),
+        match_reason TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE(student_id, job_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_job_resume_matches_student_id ON job_resume_matches(student_id);
+      CREATE INDEX IF NOT EXISTS idx_job_resume_matches_job_id ON job_resume_matches(job_id);
     `)
 
     console.log('Database initialized successfully')
