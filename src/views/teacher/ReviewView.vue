@@ -83,7 +83,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card table-responsive">
       <table class="data-table">
         <thead>
           <tr>
@@ -322,9 +322,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, getCurrentInstance } from 'vue'
 import request from '../../utils/request.js'
 import PdfViewer from '../../components/PdfViewer.vue'
+
+const { proxy } = getCurrentInstance()
 
 const list = ref([])
 const selectedIds = ref([])
@@ -601,7 +603,7 @@ async function confirmPassWithScore() {
     await load()
   } catch (error) {
     console.error('审核失败:', error)
-    alert(error.response?.data?.message || '操作失败')
+    await proxy.$alert(error.response?.data?.message || '操作失败')
     processing.value = false
   }
 }
@@ -611,9 +613,17 @@ async function batchReview(action) {
 
   // 批量通过暂时不支持修改成绩，使用确认框
   if (action === 'pass') {
-    if (!confirm(`确定要通过选中的 ${selectedIds.value.length} 条记录吗？\n\n（批量通过不会修改简历成绩，如需修改请单独操作）`)) return
+    try {
+      await proxy.$confirm(`确定要通过选中的 ${selectedIds.value.length} 条记录吗？\n\n（批量通过不会修改简历成绩，如需修改请单独操作）`)
+    } catch {
+      return
+    }
   } else {
-    if (!confirm(`确定要拒绝选中的 ${selectedIds.value.length} 条记录吗？`)) return
+    try {
+      await proxy.$confirm(`确定要拒绝选中的 ${selectedIds.value.length} 条记录吗？`)
+    } catch {
+      return
+    }
   }
 
   // 先保存选中的ID
@@ -642,9 +652,9 @@ function downloadResume() {
 }
 
 // 导出为Excel (CSV格式)
-function exportToExcel() {
+async function exportToExcel() {
   if (filteredList.value.length === 0) {
-    alert('没有数据可导出')
+    await proxy.$alert('没有数据可导出')
     return
   }
 
@@ -690,17 +700,7 @@ function exportToExcel() {
 </script>
 
 <style scoped>
-.page-title { font-size: 18px; font-weight: 600; color: #333; margin-bottom: 15px; }
-
-/* 工具栏样式 - layui风格 */
-.toolbar {
-  margin-bottom: 15px;
-  padding: 15px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-}
-
+/* 组件特定样式 - 工具栏扩展 */
 .filter-row {
   display: flex;
   gap: 15px;
@@ -721,19 +721,7 @@ function exportToExcel() {
 }
 
 .filter-group .input {
-  padding: 5px 10px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  font-size: 13px;
   min-width: 100px;
-  height: 32px;
-  box-sizing: border-box;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.filter-group .input:focus {
-  border-color: #009688;
 }
 
 .filter-group input[type="text"] {
@@ -775,7 +763,6 @@ function exportToExcel() {
   gap: 10px;
 }
 
-/* 导出按钮 */
 .export-icon {
   margin-right: 4px;
 }
@@ -785,136 +772,30 @@ function exportToExcel() {
   color: #009688;
 }
 
-/* 按钮样式 - layui风格 */
-.btn-secondary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #555;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
+/* 表格排序样式 */
+.sortable {
   cursor: pointer;
-  transition: all 0.1s;
+  user-select: none;
+  position: relative;
+  padding-right: 20px !important;
 }
 
-.btn-secondary:hover {
-  border-color: #009688;
-  color: #009688;
+.sortable:hover {
+  background-color: rgba(102, 126, 234, 0.1);
 }
 
-.btn-success {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #fff;
-  background: #5fb878;
-  border: 1px solid #5fb878;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-}
-
-.btn-success:hover {
-  opacity: 0.8;
-}
-
-.btn-danger {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #fff;
-  background: #ff5722;
-  border: 1px solid #ff5722;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-}
-
-.btn-danger:hover {
-  opacity: 0.8;
-}
-
-.btn-primary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #fff;
-  background: #1e9fff;
-  border: 1px solid #1e9fff;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-}
-
-.btn-primary:hover {
-  opacity: 0.8;
-}
-
-.btn-xs {
-  padding: 0 8px;
-  height: 24px;
-  line-height: 24px;
+.sort-icon {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #999;
   font-size: 12px;
+  line-height: 1;
 }
 
-.btn-link {
-  background: none;
-  border: none;
-  color: #1e9fff;
-  cursor: pointer;
-  font-size: 13px;
-  padding: 0;
-  text-decoration: none;
-}
-
-.btn-link:hover {
-  color: #0c7cd5;
-  text-decoration: underline;
-}
-
-/* 卡片容器 */
-.card {
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-  overflow: hidden;
-}
-
-/* layui-table 风格表格样式 */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  color: #333;
-  background-color: #fff;
-}
-
-.data-table thead {
-  background-color: #f2f2f2;
-}
-
-.data-table th {
-  padding: 9px 15px;
-  text-align: left;
-  font-weight: 600;
-  border: 1px solid #e6e6e6;
-  color: #333;
-  white-space: nowrap;
-}
-
-.data-table td {
-  padding: 9px 15px;
-  border: 1px solid #e6e6e6;
-  line-height: 20px;
-}
-
-.data-table tbody tr:hover {
-  background-color: #f2f2f2;
+.sort-icon.active {
+  color: #667eea;
 }
 
 /* 复选框列 */
@@ -929,38 +810,6 @@ function exportToExcel() {
   cursor: pointer;
 }
 
-/* 序号列 */
-.rank-col {
-  width: 50px;
-  text-align: center;
-}
-
-/* 表格排序样式 - layui风格 */
-.sortable {
-  cursor: pointer;
-  user-select: none;
-  position: relative;
-  padding-right: 20px !important;
-}
-
-.sortable:hover {
-  background-color: #e8e8e8;
-}
-
-.sort-icon {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #999;
-  font-size: 12px;
-  line-height: 1;
-}
-
-.sort-icon.active {
-  color: #1e9fff;
-}
-
 /* AI建议单元格 */
 .suggestion-cell {
   max-width: 120px;
@@ -968,58 +817,59 @@ function exportToExcel() {
 
 /* 匹配度徽章 */
 .score-badge {
-  display: inline-block;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
   font-size: 12px;
-  border-radius: 2px;
+  border-radius: 8px;
   min-width: 36px;
-  text-align: center;
+  font-weight: 600;
 }
 
 .score-high {
-  background: #5fb878;
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
   color: #fff;
 }
 
 .score-medium {
-  background: #ffb800;
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
   color: #fff;
 }
 
 .score-low {
-  background: #ff5722;
+  background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
   color: #fff;
 }
 
 /* 状态徽章 */
 .status-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 12px;
-  border-radius: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
 }
 
 .status-pass {
-  background: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #a5d6a7;
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  color: #047857;
+  border-color: #6ee7b7;
 }
 
 .status-reject {
-  background: #ffebee;
-  color: #c62828;
-  border: 1px solid #ef9a9a;
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  color: #b91c1c;
+  border-color: #fca5a5;
 }
 
 .status-pending {
-  background: #fff3e0;
-  color: #ef6c00;
-  border: 1px solid #ffcc80;
-}
-
-.status-text {
-  color: #999;
-  font-size: 12px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #b45309;
+  border-color: #fcd34d;
 }
 
 /* 操作按钮 */
@@ -1035,14 +885,7 @@ function exportToExcel() {
   margin-right: 0;
 }
 
-/* 空数据 */
-.empty-cell {
-  text-align: center;
-  color: #999;
-  padding: 40px 15px;
-}
-
-/* 分页样式 - layui风格 */
+/* 分页样式覆盖 */
 .pagination {
   display: flex;
   align-items: center;
@@ -1050,36 +893,6 @@ function exportToExcel() {
   gap: 6px;
   padding: 10px 0;
   border-top: 1px solid #e6e6e6;
-}
-
-.btn-page {
-  padding: 0 13px;
-  height: 28px;
-  line-height: 28px;
-  font-size: 13px;
-  color: #333;
-  background: #fff;
-  border: 1px solid #e2e2e2;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s ease;
-}
-
-.btn-page:hover:not(:disabled) {
-  color: #009688;
-  border-color: #009688;
-}
-
-.btn-page:disabled {
-  color: #d2d2d2;
-  cursor: not-allowed;
-  border-color: #e2e2e2;
-}
-
-.page-info {
-  font-size: 13px;
-  color: #666;
-  padding: 0 10px;
 }
 
 .page-size-selector {
@@ -1101,7 +914,7 @@ function exportToExcel() {
   color: #333;
 }
 
-/* 弹窗样式 - layui风格 */
+/* 弹窗样式 */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -1118,24 +931,24 @@ function exportToExcel() {
 
 .modal-container {
   background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 100%;
   max-width: 800px;
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  animation: modal-slide-in 0.2s ease-out;
+  animation: modal-slide-in 0.3s ease-out;
 }
 
 @keyframes modal-slide-in {
   from {
     opacity: 0;
-    transform: translateY(-20px);
+    transform: translateY(-20px) scale(0.95);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -1143,39 +956,41 @@ function exportToExcel() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 20px;
-  border-bottom: 1px solid #f0f0f0;
+  padding: 20px 24px;
+  border-bottom: 1px solid #f1f5f9;
   flex-shrink: 0;
 }
 
 .modal-header h3 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #333;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1e293b;
 }
 
 .modal-close {
   background: none;
   border: none;
-  font-size: 20px;
-  color: #999;
+  font-size: 24px;
+  color: #94a3b8;
   cursor: pointer;
   padding: 0;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.1s;
+  border-radius: 8px;
+  transition: all 0.2s;
 }
 
 .modal-close:hover {
-  color: #333;
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .modal-body {
-  padding: 20px;
+  padding: 24px;
   overflow-y: auto;
   flex: 1;
 }
@@ -1183,16 +998,16 @@ function exportToExcel() {
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid #f0f0f0;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #f1f5f9;
   flex-shrink: 0;
 }
 
 /* 详情样式 */
 .detail-row {
   display: flex;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   line-height: 1.6;
 }
 
@@ -1201,41 +1016,28 @@ function exportToExcel() {
 }
 
 .detail-label {
-  color: #666;
-  font-size: 13px;
+  color: #64748b;
+  font-size: 0.9rem;
   width: 80px;
   flex-shrink: 0;
+  font-weight: 500;
 }
 
 .detail-value {
-  color: #333;
-  font-size: 14px;
+  color: #1e293b;
+  font-size: 0.95rem;
 }
 
 .suggestion-box {
   margin-top: 8px;
-  padding: 12px;
-  background: #f8f8f8;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   line-height: 1.8;
   white-space: pre-wrap;
   word-wrap: break-word;
-}
-
-.resume-content {
-  margin-top: 8px;
-  padding: 12px;
-  background: #f8f8f8;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  line-height: 1.8;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: inherit;
-  font-size: 13px;
-  max-height: 400px;
-  overflow-y: auto;
+  color: #475569;
 }
 
 /* PDF 查看器样式 */
@@ -1244,38 +1046,40 @@ function exportToExcel() {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 15px;
-  padding: 10px 15px;
-  background: #f8f8f8;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
 }
 
-.file-name {
+.file-info .file-name {
   font-size: 14px;
-  color: #333;
+  color: #1e293b;
   font-weight: 500;
 }
 
 .btn-download {
-  padding: 5px 15px;
+  padding: 8px 16px;
   font-size: 13px;
   color: #fff;
-  background: #1e9fff;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   border: none;
-  border-radius: 2px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: opacity 0.1s;
+  transition: all 0.2s;
 }
 
 .btn-download:hover {
-  opacity: 0.8;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
 .pdf-viewer-wrapper {
   width: 100%;
   height: 500px;
-  border-radius: 2px;
+  border-radius: 12px;
   overflow: hidden;
+  border: 1px solid #e2e8f0;
 }
 
 .no-file {
@@ -1284,7 +1088,7 @@ function exportToExcel() {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #999;
+  color: #94a3b8;
   font-size: 14px;
   text-align: center;
   padding: 20px;
@@ -1296,7 +1100,7 @@ function exportToExcel() {
 
 .no-file .file-path {
   font-size: 12px;
-  color: #666;
+  color: #64748b;
   word-break: break-all;
   max-width: 100%;
 }
@@ -1305,33 +1109,34 @@ function exportToExcel() {
 .score-current {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #3b82f6;
+  color: #667eea;
 }
 
 .score-edit-row {
   align-items: center;
   margin-top: 1rem;
   padding-top: 1rem;
-  border-top: 1px dashed #e6e6e6;
+  border-top: 1px dashed #e2e8f0;
 }
 
 .score-input {
   width: 120px;
-  padding: 8px 12px;
-  border: 1px solid #e6e6e6;
-  border-radius: 4px;
+  padding: 10px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
   font-size: 1rem;
   text-align: center;
+  transition: all 0.2s;
 }
 
 .score-input:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: #667eea;
+  box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
 }
 
 .score-hint {
-  color: #999;
+  color: #94a3b8;
   font-size: 13px;
   margin-top: 1rem;
   text-align: center;
@@ -1392,15 +1197,6 @@ function exportToExcel() {
 
   .batch-actions {
     justify-content: center;
-  }
-
-  .data-table {
-    font-size: 13px;
-  }
-
-  .data-table th,
-  .data-table td {
-    padding: 8px 10px;
   }
 
   .suggestion-cell {
