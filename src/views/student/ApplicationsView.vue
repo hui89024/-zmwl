@@ -1,7 +1,7 @@
 <template>
   <div>
     <h2 class="page-title">我的投递</h2>
-    <div class="card" v-if="list.length">
+    <div class="card table-responsive" v-if="list.length">
       <table class="data-table">
         <thead><tr><th>岗位</th><th>公司</th><th>状态</th><th>匹配度</th><th>操作</th></tr></thead>
         <tbody>
@@ -60,6 +60,10 @@ function statusClass(status) {
 </script>
 
 <style scoped>
-.page-title { font-size: 1.75rem; font-weight: 700; color: #1a1a2e; margin-bottom: 1.5rem; }
-.empty { color: #64748b; text-align: center; padding: 3rem; }
+/* 组件特定样式 */
+.empty {
+  color: #64748b;
+  text-align: center;
+  padding: 3rem;
+}
 </style>

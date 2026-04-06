@@ -51,10 +51,11 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, getCurrentInstance } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '../utils/request.js'
 
+const { proxy } = getCurrentInstance()
 const router = useRouter()
 const submitting = ref(false)
 
@@ -65,17 +66,17 @@ const form = reactive({
 
 async function handleChangePassword() {
   if (form.newPassword !== form.confirmPassword) {
-    alert('两次输入的密码不一致')
+    await proxy.$alert('两次输入的密码不一致')
     return
   }
 
   if (form.newPassword.length !== 8) {
-    alert('密码必须为8位')
+    await proxy.$alert('密码必须为8位')
     return
   }
 
   if (!/^\d{8}$/.test(form.newPassword)) {
-    alert('密码必须为8位数字（学号）')
+    await proxy.$alert('密码必须为8位数字（学号）')
     return
   }
 
@@ -84,13 +85,13 @@ async function handleChangePassword() {
     await request.post('/api/auth/force-change-password', {
       newPassword: form.newPassword
     })
-    alert('密码修改成功，请重新登录')
+    await proxy.$alert('密码修改成功，请重新登录')
     // 清除登录信息，跳转到登录页
     localStorage.clear()
     sessionStorage.clear()
     router.push('/login')
   } catch (error) {
-    alert(error.response?.data?.message || '修改失败')
+    await proxy.$alert(error.response?.data?.message || '修改失败')
   } finally {
     submitting.value = false
   }

@@ -1,7 +1,7 @@
 <template>
   <div>
     <h2 class="page-title">面试评分</h2>
-    <div class="card">
+    <div class="card table-responsive">
       <table class="data-table">
         <thead>
           <tr>
@@ -94,26 +94,6 @@
                       <span class="info-value">{{ selected.real_name || selected.username }}</span>
                     </div>
                     <div class="info-row">
-                      <span class="info-label">毕业学校：</span>
-                      <span class="info-value">{{ selected.school || '-' }}</span>
-                    </div>
-                    <div class="info-row">
-                      <span class="info-label">专业：</span>
-                      <span class="info-value">{{ selected.major || '-' }}</span>
-                    </div>
-                    <div class="info-row">
-                      <span class="info-label">擅长技能：</span>
-                      <span class="info-value">{{ selected.skills || '-' }}</span>
-                    </div>
-                    <div class="info-row">
-                      <span class="info-label">手机号码：</span>
-                      <span class="info-value">{{ selected.phone || '-' }}</span>
-                    </div>
-                    <div class="info-row">
-                      <span class="info-label">邮箱：</span>
-                      <span class="info-value">{{ selected.email || '-' }}</span>
-                    </div>
-                    <div class="info-row">
                       <span class="info-label">简历得分：</span>
                       <span class="info-value score-highlight">{{ formatScore(selected.resume_score) }}</span>
                     </div>
@@ -148,19 +128,19 @@
                 <div class="form-grid">
                   <label class="form-item">
                     <span>表达能力 (最高20分)</span>
-                    <input class="input" type="number" v-model.number="form.expression_score" min="0" max="20" />
+                    <input class="input" type="number" v-model.number="form.expression_score" min="0" max="20" @input="limitScore('expression_score', 20)" />
                   </label>
                   <label class="form-item">
                     <span>专业知识 (最高30分)</span>
-                    <input class="input" type="number" v-model.number="form.knowledge_score" min="0" max="30" />
+                    <input class="input" type="number" v-model.number="form.knowledge_score" min="0" max="30" @input="limitScore('knowledge_score', 30)" />
                   </label>
                   <label class="form-item">
                     <span>应变能力 (最高30分)</span>
-                    <input class="input" type="number" v-model.number="form.adaptability_score" min="0" max="30" />
+                    <input class="input" type="number" v-model.number="form.adaptability_score" min="0" max="30" @input="limitScore('adaptability_score', 30)" />
                   </label>
                   <label class="form-item">
                     <span>职业素养 (最高20分)</span>
-                    <input class="input" type="number" v-model.number="form.professionalism_score" min="0" max="20" />
+                    <input class="input" type="number" v-model.number="form.professionalism_score" min="0" max="20" @input="limitScore('professionalism_score', 20)" />
                   </label>
                 </div>
                 <label class="form-item full">
@@ -246,6 +226,16 @@ function closeScoreModal() {
   selected.value = null
 }
 
+// 限制分数输入上限
+function limitScore(field, max) {
+  if (form.value[field] > max) {
+    form.value[field] = max
+  }
+  if (form.value[field] < 0) {
+    form.value[field] = 0
+  }
+}
+
 async function submit() {
   submitting.value = true
   try {
@@ -261,21 +251,13 @@ async function submit() {
     selected.value = null
 
     // 提示打分完成
-    if (proxy.$alert) {
-      proxy.$alert('打分完成')
-    } else {
-      alert('打分完成')
-    }
+    await proxy.$alert('打分完成')
 
     // 刷新列表
     load()
   } catch (error) {
     const msg = error.response?.data?.message || error.message || '提交失败'
-    if (proxy.$alert) {
-      await proxy.$alert(msg)
-    } else {
-      alert(msg)
-    }
+    await proxy.$alert(msg)
   } finally {
     submitting.value = false
   }
@@ -283,11 +265,7 @@ async function submit() {
 
 async function generateAiComment() {
   if (!hasScores.value) {
-    if (proxy.$alert) {
-      await proxy.$alert('请先输入各项分数')
-    } else {
-      alert('请先输入各项分数')
-    }
+    await proxy.$alert('请先输入各项分数')
     return
   }
   generatingComment.value = true
@@ -301,11 +279,7 @@ async function generateAiComment() {
     form.value.comment = res.comment
   } catch (error) {
     const msg = error.response?.data?.message || error.message || 'AI评语生成失败'
-    if (proxy.$alert) {
-      await proxy.$alert(msg)
-    } else {
-      alert(msg)
-    }
+    await proxy.$alert(msg)
   } finally {
     generatingComment.value = false
   }
@@ -360,53 +334,7 @@ function downloadResume() {
 </script>
 
 <style scoped>
-.page-title { font-size: 18px; font-weight: 600; color: #333; margin-bottom: 15px; }
-
-/* 卡片容器 */
-.card {
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-  overflow: hidden;
-}
-
-/* layui-table 风格表格样式 */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  color: #333;
-  background-color: #fff;
-}
-
-.data-table thead {
-  background-color: #f2f2f2;
-}
-
-.data-table th {
-  padding: 9px 15px;
-  text-align: left;
-  font-weight: 600;
-  border: 1px solid #e6e6e6;
-  color: #333;
-  white-space: nowrap;
-}
-
-.data-table td {
-  padding: 9px 15px;
-  border: 1px solid #e6e6e6;
-  line-height: 20px;
-}
-
-.data-table tbody tr:hover {
-  background-color: #f2f2f2;
-}
-
-/* 序号列 */
-.rank-col {
-  width: 50px;
-  text-align: center;
-}
+/* InterviewView 特有样式 */
 
 /* 分数徽章 */
 .score-badge {
@@ -421,26 +349,7 @@ function downloadResume() {
   text-align: center;
 }
 
-/* 状态徽章 */
-.status-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 12px;
-  border-radius: 2px;
-}
-
-.status-scored {
-  background: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #a5d6a7;
-}
-
-.status-pending {
-  background: #fff3e0;
-  color: #ef6c00;
-  border: 1px solid #ffcc80;
-}
-
+/* 状态文字 */
 .status-text {
   color: #999;
   font-size: 12px;
@@ -469,7 +378,7 @@ function downloadResume() {
   color: #666;
 }
 
-/* 待评分按钮 - 淡红色 */
+/* 待评分按钮 */
 .btn-pending {
   padding: 0 8px;
   height: 24px;
@@ -487,80 +396,16 @@ function downloadResume() {
   opacity: 0.8;
 }
 
-/* 操作按钮 */
-.actions {
-  white-space: nowrap;
-}
-
-.actions button {
-  margin-right: 5px;
-}
-
-.actions button:last-child {
-  margin-right: 0;
-}
-
-/* 按钮样式 - layui风格 */
-.btn-secondary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #555;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s;
-}
-
-.btn-secondary:hover {
-  border-color: #009688;
-  color: #009688;
-}
-
-.btn-primary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #fff;
-  background: #1e9fff;
-  border: 1px solid #1e9fff;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-}
-
-.btn-primary:hover {
-  opacity: 0.8;
-}
-
-.btn-xs {
-  padding: 0 8px;
-  height: 24px;
-  line-height: 24px;
-  font-size: 12px;
-}
-
-/* 空数据 */
-.empty-cell {
-  text-align: center;
-  color: #999;
-  padding: 40px 15px;
-}
-
 /* AI 点评按钮 */
 .btn-ai-comment {
   padding: 5px 12px;
   font-size: 12px;
-  font-weight: 500;
   color: #fff;
-  background: #009688;
-  border: none;
+  background: #5fb878;
+  border: 1px solid #5fb878;
   border-radius: 2px;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: opacity 0.1s;
 }
 
 .btn-ai-comment:hover:not(:disabled) {
@@ -568,7 +413,7 @@ function downloadResume() {
 }
 
 .btn-ai-comment:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -596,18 +441,6 @@ function downloadResume() {
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  animation: modal-slide-in 0.2s ease-out;
-}
-
-@keyframes modal-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .modal-header {
@@ -638,7 +471,6 @@ function downloadResume() {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.1s;
 }
 
 .modal-close:hover {
@@ -665,7 +497,7 @@ function downloadResume() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 15px;
+  margin-bottom: 16px;
   padding: 10px 15px;
   background: #f8f8f8;
   border: 1px solid #e6e6e6;
@@ -683,7 +515,7 @@ function downloadResume() {
   font-size: 13px;
   color: #fff;
   background: #1e9fff;
-  border: none;
+  border: 1px solid #1e9fff;
   border-radius: 2px;
   cursor: pointer;
   transition: opacity 0.1s;
@@ -697,7 +529,7 @@ function downloadResume() {
 .pdf-viewer-wrapper {
   width: 100%;
   height: 500px;
-  border-radius: 2px;
+  border: 1px solid #e6e6e6;
   overflow: hidden;
 }
 
@@ -713,15 +545,15 @@ function downloadResume() {
   padding: 20px;
 }
 
-.no-file p {
-  margin: 5px 0;
-}
-
 .no-file .file-path {
   font-size: 12px;
   color: #666;
   word-break: break-all;
   max-width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  background: #f5f5f5;
+  border-radius: 2px;
 }
 
 /* 打分弹窗样式 */
@@ -729,15 +561,11 @@ function downloadResume() {
   max-width: 700px;
 }
 
-.score-modal .modal-body {
-  padding: 20px;
-}
-
 /* 信息区域 */
 .info-section {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 15px;
   margin-bottom: 20px;
 }
 
@@ -781,8 +609,7 @@ function downloadResume() {
 
 .score-highlight {
   color: #009688;
-  font-weight: 700;
-  font-size: 14px;
+  font-weight: 600;
 }
 
 /* 评分表单区域 */
@@ -792,7 +619,7 @@ function downloadResume() {
 }
 
 .score-form h4 {
-  margin: 0 0 15px 0;
+  margin: 0 0 16px 0;
   font-size: 14px;
   font-weight: 600;
   color: #333;
@@ -808,47 +635,17 @@ function downloadResume() {
 .score-form .form-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .score-form .form-item span {
   font-size: 13px;
-  color: #555;
-  font-weight: 500;
+  color: #666;
 }
 
 .score-form .form-item.full {
   grid-column: 1 / -1;
   margin-top: 10px;
-}
-
-.score-form .input {
-  padding: 8px 10px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  font-size: 13px;
-  transition: border-color 0.2s;
-}
-
-.score-form .input:focus {
-  outline: none;
-  border-color: #009688;
-}
-
-.score-form textarea.input {
-  resize: vertical;
-  min-height: 80px;
-}
-
-/* 响应式布局 */
-@media (max-width: 600px) {
-  .info-section {
-    grid-template-columns: 1fr;
-  }
-
-  .score-form .form-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Transition animations */
@@ -871,5 +668,16 @@ function downloadResume() {
 .modal-leave-to .modal-container {
   opacity: 0;
   transform: translateY(-20px);
+}
+
+/* 响应式布局 */
+@media (max-width: 600px) {
+  .info-section {
+    grid-template-columns: 1fr;
+  }
+
+  .score-form .form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

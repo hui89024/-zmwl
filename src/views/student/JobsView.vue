@@ -10,7 +10,7 @@
       <button class="btn-primary" @click="load">筛选</button>
     </div>
     <div class="jobs-grid">
-      <div v-for="job in jobs" :key="job.id" class="job-card" @click="openDetail(job)">
+      <div v-for="job in jobs" :key="job.id" class="job-card" @click="openDetail(job)" title="点击查看岗位详情">
         <!-- 匹配度徽章 -->
         <div v-if="job.match_score !== undefined" class="match-badge" :class="'match-level-' + getMatchLevel(job.match_score)">
           <div class="match-score">{{ job.match_score }}%</div>
@@ -606,15 +606,93 @@ async function apply(job) {
 }
 
 @media (max-width: 768px) {
-  .jobs-grid {
-    grid-template-columns: 1fr;
+  .page-title {
+    font-size: 1.25rem;
+    margin-bottom: 0.75rem;
   }
+
+  .warning-banner {
+    padding: 10px 12px;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+  }
+
   .filters {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 1rem;
+    gap: 0.5rem;
   }
+
   .filters .input {
     width: 100%;
+    height: 40px;
+    font-size: 14px;
+  }
+
+  .filters .btn-primary {
+    height: 40px;
+    padding: 0 20px;
+    white-space: nowrap;
+  }
+
+  .jobs-grid {
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+  }
+
+  .job-card {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
+  .job-card-header {
+    margin-bottom: 0.625rem;
+  }
+
+  .job-title {
+    font-size: 1rem;
+  }
+
+  .job-salary {
+    font-size: 0.9rem;
+  }
+
+  .job-tags {
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .tag {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
+  }
+
+  .match-badge {
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0.625rem;
+  }
+
+  .match-score {
+    font-size: 0.9rem;
+  }
+
+  .match-label {
+    font-size: 0.7rem;
+  }
+
+  .job-divider {
+    margin: 0.625rem 0;
+  }
+
+  .company-name {
+    font-size: 0.8rem;
+  }
+
+  .btn-apply-premium {
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    border-radius: 10px;
   }
 }
 
@@ -994,27 +1072,153 @@ async function apply(job) {
 }
 
 /* 响应式适配 */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .detail-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+
   .detail-modal {
+    max-width: 100%;
     max-height: 90vh;
-    margin: 0.5rem;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+    animation: detail-modal-slide-up 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes detail-modal-slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .detail-close-btn {
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 36px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.95);
   }
 
   .detail-content {
-    padding: 1rem 1.25rem 1.5rem;
+    padding: 1rem 1rem 1.25rem;
+    max-height: calc(90vh - 3rem);
+  }
+
+  .detail-header-row {
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .detail-logo {
+    width: 56px;
+    height: 56px;
   }
 
   .detail-job-title {
-    font-size: 1.25rem;
+    font-size: 1.15rem;
+    margin-bottom: 0.375rem;
   }
 
+  .detail-job-salary {
+    font-size: 1rem;
+  }
+
+  .detail-company-section {
+    padding: 0.875rem 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .company-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .company-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .company-name-large {
+    font-size: 1rem;
+  }
+
+  .company-location {
+    font-size: 0.8rem;
+  }
+
+  .detail-tags-section {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .detail-tag {
+    padding: 0.625rem 0.875rem;
+  }
+
+  .tag-label {
+    font-size: 0.7rem;
+  }
+
+  .tag-value {
+    font-size: 0.875rem;
+  }
+
+  .detail-description-section,
+  .detail-requirements-section {
+    margin-bottom: 1rem;
+  }
+
+  .section-title {
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .section-title svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .description-content,
+  .requirements-content {
+    font-size: 0.85rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .detail-footer {
+    padding-top: 0.5rem;
+  }
+
+  .btn-detail-apply {
+    width: 100%;
+    padding: 0.75rem;
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 480px) {
   .detail-tags-section {
     grid-template-columns: 1fr;
   }
 
-  .detail-company-section {
-    flex-direction: column;
-    text-align: center;
+  .detail-header-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .detail-title-section {
+    padding-top: 0;
+  }
+
+  .company-simulation-hint {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
   }
 }
 </style>

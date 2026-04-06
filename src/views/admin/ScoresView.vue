@@ -57,7 +57,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card table-responsive">
       <table class="data-table">
         <thead>
           <tr>
@@ -165,9 +165,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, getCurrentInstance } from 'vue'
 import request from '../../utils/request.js'
 
+const { proxy } = getCurrentInstance()
 const scores = ref([])
 const showFeedbackModal = ref(false)
 const currentFeedback = ref('')
@@ -303,10 +304,10 @@ function formatScore(value) {
 }
 
 // 导出Excel功能
-function exportToExcel() {
+async function exportToExcel() {
   const data = filteredScores.value
   if (data.length === 0) {
-    alert('没有可导出的数据')
+    await proxy.$alert('没有可导出的数据')
     return
   }
 
@@ -352,17 +353,7 @@ function exportToExcel() {
 </script>
 
 <style scoped>
-.page-title { font-size: 18px; font-weight: 600; color: #333; margin-bottom: 15px; }
-
-/* 工具栏样式 - layui风格 */
-.toolbar {
-  margin-bottom: 15px;
-  padding: 15px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-}
-
+/* 工具栏扩展 */
 .filter-row {
   display: flex;
   gap: 15px;
@@ -383,19 +374,7 @@ function exportToExcel() {
 }
 
 .filter-group .input {
-  padding: 5px 10px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  font-size: 13px;
   min-width: 100px;
-  height: 32px;
-  box-sizing: border-box;
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.filter-group .input:focus {
-  border-color: #009688;
 }
 
 .filter-group input[type="text"] {
@@ -431,24 +410,6 @@ function exportToExcel() {
   color: #999;
 }
 
-.btn-secondary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #555;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s;
-}
-
-.btn-secondary:hover {
-  border-color: #009688;
-  color: #009688;
-}
-
 .btn-export {
   padding: 0 15px;
   height: 32px;
@@ -459,54 +420,14 @@ function exportToExcel() {
   border: 1px solid #009688;
   border-radius: 2px;
   cursor: pointer;
-  transition: all 0.1s;
+  transition: opacity 0.1s;
 }
 
 .btn-export:hover {
   opacity: 0.8;
 }
 
-/* 卡片容器 */
-.card {
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-  overflow: hidden;
-}
-
-/* layui-table 风格表格样式 */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  color: #333;
-  background-color: #fff;
-}
-
-.data-table thead {
-  background-color: #f2f2f2;
-}
-
-.data-table th {
-  padding: 9px 15px;
-  text-align: left;
-  font-weight: 600;
-  border: 1px solid #e6e6e6;
-  color: #333;
-  white-space: nowrap;
-}
-
-.data-table td {
-  padding: 9px 15px;
-  border: 1px solid #e6e6e6;
-  line-height: 20px;
-}
-
-.data-table tbody tr:hover {
-  background-color: #f2f2f2;
-}
-
-/* 表格排序样式 - layui风格 */
+/* 表格排序样式 */
 .sortable {
   cursor: pointer;
   user-select: none;
@@ -533,11 +454,6 @@ function exportToExcel() {
 }
 
 /* 排名样式 */
-.rank-col {
-  width: 60px;
-  text-align: center;
-}
-
 .rank-badge {
   display: inline-flex;
   align-items: center;
@@ -597,49 +513,13 @@ function exportToExcel() {
   font-size: 13px;
 }
 
-.empty-cell {
-  text-align: center;
-  color: #999;
-  padding: 20px 15px;
-}
-
-/* 分页样式 - layui风格 */
+/* 分页样式覆盖 */
 .pagination {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   margin-top: 10px;
-}
-
-.btn-page {
-  padding: 0 13px;
-  height: 28px;
-  line-height: 28px;
-  font-size: 13px;
-  color: #333;
-  background: #fff;
-  border: 1px solid #e2e2e2;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s ease;
-}
-
-.btn-page:hover:not(:disabled) {
-  color: #009688;
-  border-color: #009688;
-}
-
-.btn-page:disabled {
-  color: #d2d2d2;
-  cursor: not-allowed;
-  border-color: #e2e2e2;
-}
-
-.page-info {
-  font-size: 13px;
-  color: #666;
-  padding: 0 10px;
 }
 
 .page-size-selector {
@@ -685,18 +565,6 @@ function exportToExcel() {
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  animation: modal-slide-in 0.2s ease-out;
-}
-
-@keyframes modal-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .modal-header {
@@ -727,7 +595,6 @@ function exportToExcel() {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.1s;
 }
 
 .modal-close:hover {
@@ -758,23 +625,6 @@ function exportToExcel() {
   flex-shrink: 0;
 }
 
-.btn-primary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #fff;
-  background: #009688;
-  border: 1px solid #009688;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-}
-
-.btn-primary:hover {
-  opacity: 0.8;
-}
-
 /* Transition animations */
 .modal-enter-active,
 .modal-leave-active {
@@ -795,61 +645,5 @@ function exportToExcel() {
 .modal-leave-to .modal-container {
   opacity: 0;
   transform: translateY(-20px);
-}
-
-@media (max-width: 768px) {
-  .filter-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .filter-group {
-    width: 100%;
-  }
-
-  .filter-group .input,
-  .range-inputs .input {
-    width: 100%;
-    min-width: auto;
-  }
-
-  .range-inputs {
-    justify-content: flex-start;
-  }
-
-  .range-inputs .input {
-    flex: 1;
-    max-width: 120px;
-  }
-
-  .toolbar-actions {
-    flex-direction: column;
-    gap: 10px;
-    align-items: stretch;
-  }
-
-  .data-table {
-    font-size: 13px;
-  }
-
-  .data-table th,
-  .data-table td {
-    padding: 8px 10px;
-  }
-
-  .feedback-cell {
-    max-width: 120px;
-  }
-
-  .rank-col {
-    width: 45px;
-  }
-}
-
-@media (max-width: 480px) {
-  .modal-container {
-    max-height: 90vh;
-    margin: 10px;
-  }
 }
 </style>

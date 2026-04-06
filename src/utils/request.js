@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { showAlert } from './alertBus.js'
 
 const request = axios.create({
   baseURL: '',
@@ -13,9 +14,10 @@ request.interceptors.request.use(config => {
 
 request.interceptors.response.use(
   res => res.data,
-  err => {
+  async err => {
     const msg = err.response?.data?.message || err.message || 'Request error'
-    alert(msg)
+    // 使用全局弹窗
+    await showAlert(msg)
     if (err.response?.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('role')

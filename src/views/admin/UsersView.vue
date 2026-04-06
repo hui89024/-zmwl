@@ -45,7 +45,7 @@
     </div>
 
     <!-- 用户列表 -->
-    <div class="card">
+    <div class="card table-responsive">
       <table class="data-table">
         <thead>
           <tr>
@@ -73,8 +73,9 @@
               </span>
             </td>
             <td class="actions">
-              <button class="btn-secondary btn-xs" @click="resetPwd(u.id)">重置密码</button>
-              <button class="btn-danger btn-xs" @click="delUser(u.id)">删除</button>
+              <button class="btn-secondary btn-xs" @click="openResetPwdModal(u)">重置密码</button>
+              <button class="btn-secondary btn-xs" @click="openClearDataModal(u)">清空数据</button>
+              <button class="btn-danger btn-xs" @click="openDeleteModal(u)">删除</button>
             </td>
           </tr>
           <tr v-if="paginatedUsers.length === 0">
@@ -131,6 +132,7 @@
                   <select class="input" v-model="newUser.role" required>
                     <option value="student">学生</option>
                     <option value="teacher">教师</option>
+                    <option value="admin">管理员</option>
                   </select>
                 </div>
               </div>
@@ -145,17 +147,132 @@
         </div>
       </Transition>
     </Teleport>
+
+    <!-- 重置密码弹窗 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showResetPwdModal" class="modal-overlay" @click="closeResetPwdModal">
+          <div class="modal-container" @click.stop>
+            <div class="modal-header">
+              <h3>重置密码</h3>
+              <button class="modal-close" @click="closeResetPwdModal">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="form-item">
+                <label>用户</label>
+                <div class="user-info">{{ resetPwdUser?.username }} ({{ resetPwdUser?.real_name || resetPwdUser?.role }})</div>
+              </div>
+              <div class="form-item">
+                <label>新密码 <span class="required">*</span></label>
+                <input class="input" v-model="resetPwdForm.password" type="text" placeholder="请输入新密码" />
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" @click="closeResetPwdModal">取消</button>
+              <button type="button" class="btn-primary" :disabled="resettingPwd" @click="confirmResetPwd">
+                {{ resettingPwd ? '重置中...' : '确认重置' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- 清空数据确认弹窗 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showClearDataModal" class="modal-overlay" @click="closeClearDataModal">
+          <div class="modal-container" @click.stop>
+            <div class="modal-header">
+              <h3>清空用户数据</h3>
+              <button class="modal-close" @click="closeClearDataModal">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="confirm-content">
+                <p class="confirm-title">确定清空用户 "{{ clearDataUser?.username }}"({{ clearDataUser?.real_name || clearDataUser?.role }}) 的所有数据吗？</p>
+                <div class="data-types">
+                  <p class="data-types-title">将清空以下内容：</p>
+                  <ul>
+                    <li v-for="type in clearDataTypes" :key="type">{{ type }}</li>
+                  </ul>
+                </div>
+                <p class="confirm-hint">账号和密码将保留，用户可以正常登录。</p>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" @click="closeClearDataModal">取消</button>
+              <button type="button" class="btn-danger" :disabled="clearingData" @click="confirmClearData">
+                {{ clearingData ? '清空中...' : '确认清空' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- 删除用户确认弹窗 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showDeleteModal" class="modal-overlay" @click="closeDeleteModal">
+          <div class="modal-container" @click.stop>
+            <div class="modal-header">
+              <h3>删除用户</h3>
+              <button class="modal-close" @click="closeDeleteModal">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="confirm-content">
+                <p class="confirm-title">确定删除用户 "{{ deleteUser?.username }}" 吗？</p>
+                <p class="confirm-hint warning">此操作不可恢复，用户的所有数据将被永久删除。</p>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn-secondary" @click="closeDeleteModal">取消</button>
+              <button type="button" class="btn-danger" :disabled="deletingUser" @click="confirmDeleteUser">
+                {{ deletingUser ? '删除中...' : '确认删除' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, reactive, computed } from 'vue'
+import { ref, onMounted, reactive, computed, getCurrentInstance } from 'vue'
 import request from '../../utils/request.js'
+
+const { proxy } = getCurrentInstance()
 
 const users = ref([])
 const showCreateModal = ref(false)
 const creating = ref(false)
 const newUser = reactive({ username: '', password: '', real_name: '', role: 'student' })
+
+// 重置密码相关
+const showResetPwdModal = ref(false)
+const resettingPwd = ref(false)
+const resetPwdUser = ref(null)
+const resetPwdForm = reactive({ password: '' })
+
+// 清空数据相关
+const showClearDataModal = ref(false)
+const clearingData = ref(false)
+const clearDataUser = ref(null)
+const clearDataTypes = computed(() => {
+  if (!clearDataUser.value) return []
+  if (clearDataUser.value.role === 'student') {
+    return ['简历', '投递记录', '面试记录', '成绩记录']
+  } else if (clearDataUser.value.role === 'teacher') {
+    return ['面试记录', '评分记录']
+  }
+  return []
+})
+
+// 删除用户相关
+const showDeleteModal = ref(false)
+const deletingUser = ref(false)
+const deleteUser = ref(null)
 
 // 筛选条件
 const filterRole = ref('')
@@ -235,7 +352,7 @@ function closeCreateModal() {
 
 async function createUser() {
   if (!newUser.username || !newUser.password) {
-    alert('请填写用户名和密码')
+    await proxy.$alert('请填写用户名和密码')
     return
   }
 
@@ -244,51 +361,122 @@ async function createUser() {
     await request.post('/api/users', { ...newUser })
     closeCreateModal()
     load()
-    alert('创建成功')
+    await proxy.$alert('创建成功')
   } catch (error) {
     const msg = error.response?.data?.message || error.message || '创建失败'
-    alert(msg)
+    await proxy.$alert(msg)
   } finally {
     creating.value = false
   }
 }
 
-async function resetPwd(id) {
-  const pwd = prompt('请输入新密码')
-  if (!pwd) return
+// 重置密码
+function openResetPwdModal(user) {
+  resetPwdUser.value = user
+  resetPwdForm.password = ''
+  showResetPwdModal.value = true
+}
+
+function closeResetPwdModal() {
+  showResetPwdModal.value = false
+  resetPwdUser.value = null
+  resetPwdForm.password = ''
+  resettingPwd.value = false
+}
+
+async function confirmResetPwd() {
+  if (!resetPwdForm.password) {
+    await proxy.$alert('请输入新密码')
+    return
+  }
+
+  resettingPwd.value = true
   try {
-    await request.put(`/api/users/${id}`, { password: pwd })
-    alert('密码已重置')
+    await request.put(`/api/users/${resetPwdUser.value.id}`, { password: resetPwdForm.password })
+    closeResetPwdModal()
+    await proxy.$alert('密码已重置')
     load()
   } catch (error) {
-    alert(error.response?.data?.message || '重置失败')
+    await proxy.$alert(error.response?.data?.message || '重置失败')
+  } finally {
+    resettingPwd.value = false
   }
 }
 
-async function delUser(id) {
-  if (!confirm('确定删除该用户吗？')) return
+// 清空数据
+function openClearDataModal(user) {
+  clearDataUser.value = user
+  showClearDataModal.value = true
+}
+
+function closeClearDataModal() {
+  showClearDataModal.value = false
+  clearDataUser.value = null
+  clearingData.value = false
+}
+
+async function confirmClearData() {
+  if (!clearDataUser.value) return
+
+  clearingData.value = true
   try {
-    await request.delete(`/api/users/${id}`)
+    await request.post(`/api/users/${clearDataUser.value.id}/clear-data`)
+    closeClearDataModal()
+    await proxy.$alert('数据已清空')
     load()
   } catch (error) {
-    alert(error.response?.data?.message || '删除失败')
+    console.error('清空数据失败:', error)
+    const errorMsg = error.response?.data?.message || error.message || '清空数据失败'
+    await proxy.$alert(`清空数据失败: ${errorMsg}`)
+  } finally {
+    clearingData.value = false
+  }
+}
+
+// 删除用户
+function openDeleteModal(user) {
+  // 如果要删除的是管理员，检查是否还有其他管理员
+  if (user.role === 'admin') {
+    const adminCount = users.value.filter(u => u.role === 'admin').length
+    if (adminCount <= 1) {
+      proxy.$alert('系统必须保留至少一位管理员，无法删除最后一位管理员')
+      return
+    }
+  }
+  deleteUser.value = user
+  showDeleteModal.value = true
+}
+
+function closeDeleteModal() {
+  showDeleteModal.value = false
+  deleteUser.value = null
+  deletingUser.value = false
+}
+
+async function confirmDeleteUser() {
+  if (!deleteUser.value) return
+
+  deletingUser.value = true
+  try {
+    await request.delete(`/api/users/${deleteUser.value.id}`)
+    closeDeleteModal()
+    load()
+  } catch (error) {
+    await proxy.$alert(error.response?.data?.message || '删除失败')
+  } finally {
+    deletingUser.value = false
   }
 }
 
 // 导出Excel
 function exportToExcel() {
-  const headers = ['序号', '用户名', '密码', '姓名', '角色', '专业', '擅长技能', '手机号码', '邮箱', '毕业学校', '密码状态']
+  const headers = ['序号', '用户名', '密码', '姓名', '角色', '密码状态']
   const rows = filteredUsers.value.map((u, index) => [
     index + 1,
     u.username,
     u.initial_password || '-',
     u.real_name || '-',
     u.role === 'teacher' ? '教师' : u.role === 'admin' ? '管理员' : '学生',
-    u.major || '-',
-    u.skills || '-',
-    u.phone || '-',
-    u.email || '-',
-    u.school || '-',
     u.password_changed ? '已修改' : '默认密码'
   ])
 
@@ -309,101 +497,6 @@ function exportToExcel() {
 </script>
 
 <style scoped>
-.page-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 15px;
-}
-
-/* 工具栏 */
-.toolbar {
-  margin-bottom: 15px;
-  padding: 15px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.toolbar-left {
-  display: flex;
-  gap: 10px;
-}
-
-/* 筛选栏 */
-.filter-bar {
-  margin-bottom: 15px;
-  padding: 15px;
-  display: flex;
-  gap: 15px;
-  align-items: flex-end;
-  flex-wrap: wrap;
-}
-
-.filter-item {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.filter-item label {
-  font-size: 12px;
-  color: #666;
-}
-
-.filter-item .input {
-  width: 150px;
-}
-
-/* 卡片容器 */
-.card {
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  background: #fff;
-  overflow: hidden;
-}
-
-/* layui-table 风格表格样式 */
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  color: #333;
-  background-color: #fff;
-}
-
-.data-table thead {
-  background-color: #f2f2f2;
-}
-
-.data-table th {
-  padding: 9px 15px;
-  text-align: left;
-  font-weight: 600;
-  border: 1px solid #e6e6e6;
-  color: #333;
-  white-space: nowrap;
-}
-
-.data-table td {
-  padding: 9px 15px;
-  border: 1px solid #e6e6e6;
-  line-height: 20px;
-}
-
-.data-table tbody tr:hover {
-  background-color: #f2f2f2;
-}
-
-/* 序号列 */
-.rank-col {
-  width: 50px;
-  text-align: center;
-}
-
 /* 状态徽章 */
 .status-badge {
   display: inline-block;
@@ -443,155 +536,85 @@ function exportToExcel() {
   margin-right: 0;
 }
 
-/* 按钮样式 - layui风格 */
-.btn-primary {
-  padding: 0 20px;
-  height: 36px;
-  line-height: 36px;
-  font-size: 14px;
-  color: #fff;
-  background: #1e9fff;
-  border: 1px solid #1e9fff;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.btn-primary:hover:not(:disabled) {
-  opacity: 0.8;
-}
-
-.btn-primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-success {
-  padding: 0 20px;
-  height: 36px;
-  line-height: 36px;
-  font-size: 14px;
-  color: #fff;
-  background: #5fb878;
-  border: 1px solid #5fb878;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.btn-success:hover {
-  opacity: 0.8;
-}
-
-.btn-secondary {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #555;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s;
-}
-
-.btn-secondary:hover {
-  border-color: #009688;
-  color: #009688;
-}
-
-.btn-danger {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #fff;
-  background: #ff5722;
-  border: 1px solid #ff5722;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: opacity 0.1s;
-}
-
-.btn-danger:hover {
-  opacity: 0.8;
-}
-
-.btn-xs {
-  padding: 0 8px;
-  height: 24px;
-  line-height: 24px;
-  font-size: 12px;
-}
-
-/* 分页栏 */
-.pagination-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 15px;
-  border-top: 1px solid #e6e6e6;
-}
-
-.pagination-info {
-  display: flex;
-  align-items: center;
+/* 表单样式 */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 15px;
-  font-size: 13px;
-  color: #666;
 }
 
-.page-size-select {
-  width: 100px !important;
-  height: 32px;
-}
-
-.pagination-controls {
+.form-item {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
 }
 
-.btn-page {
-  padding: 0 15px;
-  height: 32px;
-  line-height: 32px;
-  font-size: 13px;
-  color: #555;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s;
-}
-
-.btn-page:hover:not(:disabled) {
-  border-color: #1e9fff;
-  color: #1e9fff;
-}
-
-.btn-page:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.page-info {
+.form-item label {
   font-size: 13px;
   color: #666;
+  margin-bottom: 5px;
 }
 
-/* 空数据 */
-.empty-cell {
-  text-align: center;
+.form-item .required {
+  color: #ff5722;
+}
+
+.form-item .hint {
+  font-size: 12px;
   color: #999;
-  padding: 40px 15px;
+  margin-top: 3px;
+}
+
+.user-info {
+  font-size: 14px;
+  color: #333;
+  padding: 8px 0;
+  font-weight: 500;
+}
+
+/* 确认弹窗内容样式 */
+.confirm-content {
+  padding: 10px 0;
+}
+
+.confirm-title {
+  font-size: 14px;
+  color: #333;
+  margin-bottom: 15px;
+  line-height: 1.5;
+}
+
+.data-types {
+  background: #f5f5f5;
+  padding: 12px 15px;
+  border-radius: 4px;
+  margin-bottom: 15px;
+}
+
+.data-types-title {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.data-types ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.data-types li {
+  font-size: 13px;
+  color: #333;
+  margin-bottom: 5px;
+}
+
+.confirm-hint {
+  font-size: 12px;
+  color: #666;
+  margin-top: 10px;
+}
+
+.confirm-hint.warning {
+  color: #ff5722;
 }
 
 /* 弹窗样式 - layui风格 */
@@ -618,18 +641,6 @@ function exportToExcel() {
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  animation: modal-slide-in 0.2s ease-out;
-}
-
-@keyframes modal-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .modal-header {
@@ -660,7 +671,6 @@ function exportToExcel() {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.1s;
 }
 
 .modal-close:hover {
@@ -680,47 +690,6 @@ function exportToExcel() {
   padding: 12px 20px;
   border-top: 1px solid #f0f0f0;
   flex-shrink: 0;
-}
-
-/* 表单样式 */
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 15px;
-}
-
-.form-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.form-item label {
-  font-size: 13px;
-  color: #666;
-  margin-bottom: 5px;
-}
-
-.form-item .required {
-  color: #ff5722;
-}
-
-.form-item .hint {
-  font-size: 12px;
-  color: #999;
-  margin-top: 3px;
-}
-
-.input {
-  padding: 8px 12px;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
-  font-size: 14px;
-  transition: border-color 0.2s;
-}
-
-.input:focus {
-  outline: none;
-  border-color: #009688;
 }
 
 /* Transition animations */

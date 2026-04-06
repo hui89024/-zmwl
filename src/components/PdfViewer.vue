@@ -56,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as pdfjsLib from 'pdfjs-dist'
 
 // 设置本地 worker 路径
@@ -75,7 +75,7 @@ const error = ref('')
 const errorDetail = ref('')
 const currentPage = ref(1)
 const totalPages = ref(0)
-const scale = ref(1.5)
+const scale = ref(1.0)
 
 // DOM 引用
 const containerRef = ref(null)
@@ -107,8 +107,12 @@ async function loadPdf() {
     totalPages.value = pdfDoc.numPages
     currentPage.value = 1
 
-    // 渲染第一页
-    await renderPage()
+    // 等待 DOM 更新后再渲染
+    await nextTick()
+    // 延迟一点时间确保 canvas 元素已准备好
+    setTimeout(async () => {
+      await renderPage()
+    }, 100)
   } catch (err) {
     console.error('PDF 加载失败:', err)
     error.value = '无法加载 PDF 文件'
@@ -120,12 +124,25 @@ async function loadPdf() {
 
 // 渲染页面
 async function renderPage() {
-  if (!pdfDoc || !canvasRef.value) return
+  if (!pdfDoc || !canvasRef.value) {
+    console.log('无法渲染: pdfDoc 或 canvasRef 不存在')
+    return
+  }
 
   try {
     const page = await pdfDoc.getPage(currentPage.value)
     const canvas = canvasRef.value
+
+    // 确保 canvas 元素在 DOM 中
+    if (!canvas.parentNode) {
+      console.log('canvas 不在 DOM 中')
+      return
+    }
+
     const context = canvas.getContext('2d')
+
+    // 清除之前的内容
+    context.clearRect(0, 0, canvas.width, canvas.height)
 
     // 计算视口
     const viewport = page.getViewport({ scale: scale.value })
@@ -134,6 +151,10 @@ async function renderPage() {
     canvas.width = viewport.width
     canvas.height = viewport.height
 
+    // 设置 canvas 样式确保正确显示
+    canvas.style.width = viewport.width + 'px'
+    canvas.style.height = viewport.height + 'px'
+
     // 渲染页面
     const renderContext = {
       canvasContext: context,
@@ -141,6 +162,7 @@ async function renderPage() {
     }
 
     await page.render(renderContext).promise
+    console.log('PDF 渲染成功')
   } catch (err) {
     console.error('PDF 渲染失败:', err)
     error.value = 'PDF 渲染失败'
@@ -152,14 +174,18 @@ async function renderPage() {
 function prevPage() {
   if (currentPage.value > 1) {
     currentPage.value--
-    renderPage()
+    nextTick(() => {
+      setTimeout(() => renderPage(), 50)
+    })
   }
 }
 
 function nextPage() {
   if (currentPage.value < totalPages.value) {
     currentPage.value++
-    renderPage()
+    nextTick(() => {
+      setTimeout(() => renderPage(), 50)
+    })
   }
 }
 
@@ -167,14 +193,18 @@ function nextPage() {
 function zoomIn() {
   if (scale.value < 3) {
     scale.value += 0.25
-    renderPage()
+    nextTick(() => {
+      setTimeout(() => renderPage(), 50)
+    })
   }
 }
 
 function zoomOut() {
   if (scale.value > 0.5) {
     scale.value -= 0.25
-    renderPage()
+    nextTick(() => {
+      setTimeout(() => renderPage(), 50)
+    })
   }
 }
 

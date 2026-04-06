@@ -66,18 +66,10 @@ async function saveConfig() {
   saving.value = true
   try {
     await request.put('/api/system/welcome-config', { message: config.value.message })
-    if (proxy.$alert) {
-      await proxy.$alert('欢迎语配置已保存')
-    } else {
-      alert('欢迎语配置已保存')
-    }
+    await proxy.$alert('欢迎语配置已保存')
   } catch (e) {
     const msg = e.response?.data?.message || e.message || '保存失败'
-    if (proxy.$alert) {
-      await proxy.$alert(msg)
-    } else {
-      alert(msg)
-    }
+    await proxy.$alert(msg)
   } finally {
     saving.value = false
   }
