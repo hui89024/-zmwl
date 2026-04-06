@@ -250,7 +250,7 @@ async function exportToExcel() {
 
     const token = localStorage.getItem('token')
     if (!token) {
-      proxy.$alert('请先登录')
+      await proxy.$alert('请先登录')
       return
     }
 
