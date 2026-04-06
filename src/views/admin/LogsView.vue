@@ -118,8 +118,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed, watch, getCurrentInstance } from 'vue'
 import request from '../../utils/request.js'
+
+const { proxy } = getCurrentInstance()
 
 const logs = ref([])
 const total = ref(0)
@@ -248,7 +250,7 @@ async function exportToExcel() {
 
     const token = localStorage.getItem('token')
     if (!token) {
-      alert('请先登录')
+      proxy.$alert('请先登录')
       return
     }
 
@@ -284,7 +286,7 @@ async function exportToExcel() {
     window.URL.revokeObjectURL(url)
   } catch (error) {
     console.error('导出失败:', error)
-    alert('导出失败: ' + error.message)
+    await proxy.$alert('导出失败: ' + error.message)
   }
 }
 </script>
