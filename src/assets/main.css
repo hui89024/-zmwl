@@ -6,114 +6,511 @@
   font-weight: normal;
 }
 
-/* Card */
+/* ============================================
+   基础卡片样式
+   ============================================ */
 .card {
   background: #ffffff;
-  border-radius: 20px;
-  padding: 1.5rem;
-  box-shadow: rgba(133, 189, 215, 0.2) 0px 10px 20px -5px;
+  border-radius: 2px;
+  padding: 0;
+  border: 1px solid #e6e6e6;
 }
 
-/* Buttons */
-.btn-primary {
-  display: inline-block;
-  font-weight: bold;
-  background: linear-gradient(45deg, rgb(16, 137, 211) 0%, rgb(18, 177, 209) 100%);
-  color: white;
-  padding: 10px 24px;
-  border-radius: 16px;
-  border: none;
-  box-shadow: rgba(133, 189, 215, 0.88) 0px 12px 10px -10px;
-  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out;
-  cursor: pointer;
-  font-size: 0.95rem;
+/* 页面标题样式 */
+.page-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 15px;
 }
+
+/* ============================================
+   基础按钮样式
+   ============================================ */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  background: #1e9fff;
+  color: white;
+  padding: 0 20px;
+  height: 36px;
+  line-height: 36px;
+  border-radius: 2px;
+  border: 1px solid #1e9fff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: opacity 0.1s;
+}
+
 .btn-primary:hover {
-  transform: translateY(-1px) scale(1.02);
-  box-shadow: rgba(133, 189, 215, 0.88) 0px 16px 12px -10px;
+  opacity: 0.8;
 }
 
 .btn-secondary {
-  display: inline-block;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
   background: #ffffff;
-  color: rgb(16, 137, 211);
-  padding: 9px 22px;
-  border-radius: 16px;
-  border: 1px solid rgb(16, 137, 211);
-  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out;
+  color: #555;
+  padding: 0 15px;
+  height: 32px;
+  line-height: 32px;
+  border-radius: 2px;
+  border: 1px solid #e6e6e6;
   cursor: pointer;
-  font-size: 0.95rem;
+  font-size: 13px;
+  transition: all 0.1s;
 }
+
 .btn-secondary:hover {
-  background: #f0f9ff;
+  border-color: #009688;
+  color: #009688;
 }
 
 .btn-danger {
-  display: inline-block;
-  font-weight: 600;
-  background: #ef4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  background: #ff5722;
   color: white;
-  padding: 9px 22px;
-  border-radius: 16px;
-  border: none;
+  padding: 0 15px;
+  height: 32px;
+  line-height: 32px;
+  border-radius: 2px;
+  border: 1px solid #ff5722;
   cursor: pointer;
-  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out;
-  font-size: 0.95rem;
-}
-.btn-danger:hover {
-  background: #dc2626;
+  font-size: 13px;
+  transition: opacity 0.1s;
 }
 
-/* Input */
+.btn-danger:hover {
+  opacity: 0.8;
+}
+
+/* 小尺寸按钮 */
+.btn-xs {
+  padding: 0 8px;
+  height: 24px;
+  line-height: 24px;
+  font-size: 12px;
+}
+
+/* 成功按钮 */
+.btn-success {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  background: #5fb878;
+  color: white;
+  padding: 0 20px;
+  height: 36px;
+  line-height: 36px;
+  border-radius: 2px;
+  border: 1px solid #5fb878;
+  cursor: pointer;
+  font-size: 14px;
+  transition: opacity 0.1s;
+}
+
+.btn-success:hover {
+  opacity: 0.8;
+}
+
+/* ============================================
+   基础输入框样式
+   ============================================ */
 .input {
   width: 100%;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  padding: 10px 16px;
-  border-radius: 12px;
-  transition: all 0.2s ease;
-  font-size: 0.95rem;
-}
-.input:focus {
+  border: 1px solid #e6e6e6;
+  padding: 8px 12px;
+  border-radius: 2px;
+  font-size: 14px;
+  color: #333;
   outline: none;
-  border-color: rgb(16, 137, 211);
-  box-shadow: 0 0 0 3px rgba(16, 137, 211, 0.1);
+  transition: border-color 0.15s;
+  box-sizing: border-box;
 }
 
-/* Badge */
+.input:hover {
+  border-color: #d2d2d2;
+}
+
+.input:focus {
+  border-color: #009688;
+}
+
+.input::placeholder {
+  color: #999;
+}
+
+/* 筛选栏样式 */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 2px;
+  margin-bottom: 15px;
+}
+
+.filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.filter-item label {
+  font-size: 12px;
+  color: #666;
+}
+
+.filter-item .input {
+  min-width: 150px;
+}
+
+/* 工具栏样式 */
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 2px;
+  margin-bottom: 15px;
+}
+
+.toolbar-left {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ============================================
+   基础徽章样式
+   ============================================ */
 .badge {
   display: inline-block;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 2px;
 }
-.badge-success { background: #d1fae5; color: #047857; }
-.badge-warning { background: #fef3c7; color: #b45309; }
-.badge-danger  { background: #fee2e2; color: #b91c1c; }
-.badge-info    { background: #e0f2fe; color: #0369a1; }
 
-/* Table */
+.badge-success {
+  background: #e8f5e9;
+  color: #2e7d32;
+  border: 1px solid #a5d6a7;
+}
+
+.badge-warning {
+  background: #fff3e0;
+  color: #ef6c00;
+  border: 1px solid #ffcc80;
+}
+
+.badge-danger {
+  background: #ffebee;
+  color: #c62828;
+  border: 1px solid #ef9a9a;
+}
+
+.badge-info {
+  background: #e3f2fd;
+  color: #1565c0;
+  border: 1px solid #90caf9;
+}
+
+/* ============================================
+   基础表格样式 - LayUI 风格
+   ============================================ */
+
+/* 表格响应式容器 */
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 表格主体 */
 .data-table {
   width: 100%;
+  min-width: 600px;
   border-collapse: collapse;
+  font-size: 14px;
+  color: #333;
+  background: #fff;
 }
+
+/* 表头样式 - LayUI 风格 */
 .data-table thead {
-  background: #f8fafc;
+  background-color: #f2f2f2;
 }
+
 .data-table th {
-  padding: 12px 16px;
+  padding: 9px 15px;
   text-align: left;
-  font-size: 0.875rem;
   font-weight: 600;
-  color: #64748b;
+  border: 1px solid #e6e6e6;
+  color: #333;
+  white-space: nowrap;
 }
+
+/* 表格单元格 */
 .data-table td {
-  padding: 14px 16px;
-  border-top: 1px solid #f1f5f9;
-  color: #334155;
+  padding: 9px 15px;
+  border: 1px solid #e6e6e6;
+  line-height: 20px;
 }
+
+/* 行悬停效果 */
 .data-table tbody tr:hover {
-  background: #f0f9ff;
+  background-color: #f2f2f2;
+}
+
+/* 序号列 */
+.data-table .rank-col {
+  width: 50px;
+  text-align: center;
+}
+
+/* 空数据提示 */
+.data-table .empty-cell {
+  text-align: center;
+  padding: 40px 15px;
+  color: #999;
+}
+
+/* 操作按钮列 */
+.data-table .actions {
+  white-space: nowrap;
+}
+
+/* ============================================
+   移动端适配
+   ============================================ */
+@media (max-width: 768px) {
+  .card {
+    margin: 0 -0.5rem;
+    border-radius: 8px;
+    border: 1px solid #e8eef4;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  }
+
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -0.5rem;
+    padding: 0 0.5rem;
+  }
+
+  .data-table {
+    min-width: 600px;
+    font-size: 13px;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .page-title {
+    font-size: 1.1rem;
+    margin-bottom: 0.75rem;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  /* 按钮移动端适配 */
+  .btn-primary,
+  .btn-success {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+
+  .btn-secondary,
+  .btn-danger {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  /* 工具栏移动端适配 */
+  .toolbar {
+    padding: 12px;
+    flex-direction: column;
+    gap: 12px;
+    border-radius: 8px;
+  }
+
+  .toolbar-left {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .toolbar-left button {
+    flex: 1;
+    min-width: auto;
+    font-size: 13px;
+    height: 36px;
+    line-height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  /* 筛选栏移动端适配 */
+  .filter-bar {
+    padding: 12px;
+    gap: 10px;
+    border-radius: 8px;
+  }
+
+  .filter-item {
+    width: calc(50% - 5px);
+  }
+
+  .filter-item label {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  .filter-item .input {
+    width: 100%;
+    min-width: auto;
+    height: 36px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  /* 输入框移动端适配 */
+  .input {
+    height: 40px;
+    padding: 8px 12px;
+    font-size: 16px; /* 防止 iOS 缩放 */
+  }
+
+  /* 分页移动端适配 */
+  .pagination-bar {
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    align-items: center;
+  }
+
+  .pagination-info {
+    font-size: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pagination-controls {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn-page {
+    padding: 0 10px;
+    height: 32px;
+    line-height: 32px;
+    font-size: 12px;
+  }
+
+  .page-info {
+    font-size: 12px;
+  }
+
+  .page-size-select {
+    height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .filter-item {
+    width: 100%;
+  }
+
+  .toolbar-left button {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .filter-bar {
+    flex-direction: column;
+  }
+
+  .filter-item .input {
+    width: 100%;
+  }
+}
+
+/* ============================================
+   基础分页样式
+   ============================================ */
+.pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  border-top: 1px solid #e6e6e6;
+}
+
+.pagination-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 13px;
+  color: #666;
+}
+
+.page-size-select {
+  width: 100px !important;
+  height: 32px;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-page {
+  padding: 0 15px;
+  height: 32px;
+  line-height: 32px;
+  font-size: 13px;
+  color: #555;
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+
+.btn-page:hover:not(:disabled) {
+  border-color: #1e9fff;
+  color: #1e9fff;
+}
+
+.btn-page:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-info {
+  font-size: 13px;
+  color: #666;
 }

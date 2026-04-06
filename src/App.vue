@@ -9,10 +9,24 @@
 </template>
 
 <script setup>
+import { onMounted, onUnmounted } from 'vue'
 import Modal from './components/Modal.vue'
-import { useDialog } from './composables/useDialog.js'
+import { useDialog, $alert } from './composables/useDialog.js'
+import { onAlert } from './utils/alertBus.js'
 
 const { state: dialogState, handleConfirm, handleCancel, handleClose } = useDialog()
+
+// 设置全局弹窗监听
+let unsubscribe
+onMounted(() => {
+  unsubscribe = onAlert((message, title) => {
+    $alert(message, title)
+  })
+})
+
+onUnmounted(() => {
+  if (unsubscribe) unsubscribe()
+})
 </script>
 
 <style>
