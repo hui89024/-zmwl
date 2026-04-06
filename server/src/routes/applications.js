@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { evaluateJobMatch } from '../utils/ai.js'
+import { logOperation } from './logs.js'
 
 const router = Router()
 
@@ -48,6 +49,13 @@ router.post('/', authenticate, requireRole('student'), async (req, res, next) =>
     if (!resume) return res.status(400).json({ code: 400, message: '简历无效' })
     const job = await db.prepare('SELECT * FROM jobs WHERE id = $1').get(job_id)
     if (!job) return res.status(404).json({ code: 404, message: '岗位不存在' })
+    // 检查是否已投递过该岗位（除未通过外，不能重复投递）
+    const existingApp = await db.prepare(
+      "SELECT final_status FROM applications WHERE student_id = $1 AND job_id = $2 AND final_status != '未通过' AND final_status != '已撤回'"
+    ).get(req.user.id, job_id)
+    if (existingApp) {
+      return res.status(400).json({ code: 400, message: '您已投递过该岗位，请等待审核结果或选择其他岗位' })
+    }
     // 检查岗位投递人数是否已满
     const jobAppCount = await getJobApplicationCount(job_id)
     if (jobAppCount >= job.headcount) {
@@ -114,6 +122,21 @@ router.post('/:id/review', authenticate, requireRole('teacher', 'admin'), async 
     }
     const nextStatus = action === 'pass' ? '已通过' : '未通过'
     await db.prepare('UPDATE applications SET final_status = $1, reviewer_id = $2, updated_at = NOW() WHERE id = $3').run(nextStatus, req.user.id, req.params.id)
+
+    // 记录投递审核日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: action === 'pass' ? '投递审核通过' : '投递审核拒绝',
+      targetType: 'application',
+      targetId: parseInt(req.params.id),
+      targetName: `申请ID:${req.params.id}`,
+      details: { action, application_id: req.params.id },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
     res.json({ message: 'Reviewed', status: nextStatus })
   } catch (err) { next(err) }
 })

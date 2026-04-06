@@ -3,6 +3,7 @@ import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { calculateInterviewTotal } from '../utils/score.js'
 import { generateInterviewReference, generateInterviewComment } from '../utils/ai.js'
+import { logOperation } from './logs.js'
 
 const router = Router()
 
@@ -16,10 +17,10 @@ function decodeFileName(fileName) {
   }
 }
 
-router.get('/eligible-students', authenticate, requireRole('teacher'), async (req, res, next) => {
+router.get('/eligible-students', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
     const rows = await db.prepare(`SELECT
-        u.id, u.username, u.real_name, u.major, u.skills, u.phone, u.email, u.school,
+        u.id, u.username, u.real_name,
         r.id as resume_id, r.file_path as resume_file_path, r.file_name as resume_file_name, r.adjusted_score as resume_score,
         j.id as job_id, j.title as job_title, j.company as job_company, j.category as job_category, j.location as job_location,
         a.id as application_id,
@@ -39,7 +40,7 @@ router.get('/eligible-students', authenticate, requireRole('teacher'), async (re
   } catch (err) { next(err) }
 })
 
-router.post('/ai-reference', authenticate, requireRole('teacher'), async (req, res, next) => {
+router.post('/ai-reference', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
     const { student_id } = req.body
     const resume = await db.prepare("SELECT * FROM resumes WHERE student_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(student_id)
@@ -51,7 +52,7 @@ router.post('/ai-reference', authenticate, requireRole('teacher'), async (req, r
   } catch (err) { next(err) }
 })
 
-router.post('/', authenticate, requireRole('teacher'), async (req, res, next) => {
+router.post('/', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
     const { student_id, job_id, expression_score, knowledge_score, adaptability_score, professionalism_score, comment } = req.body
     const total = calculateInterviewTotal({ expression_score, knowledge_score, adaptability_score, professionalism_score })
@@ -60,12 +61,35 @@ router.post('/', authenticate, requireRole('teacher'), async (req, res, next) =>
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`).run(
       student_id, req.user.id, job_id || null, expression_score, knowledge_score, adaptability_score, professionalism_score, total, comment || ''
     )
+
+    // 记录面试评分日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '面试评分',
+      targetType: 'interview',
+      targetId: result.lastInsertRowid,
+      targetName: `学生ID:${student_id}`,
+      details: {
+        student_id,
+        job_id,
+        expression_score,
+        knowledge_score,
+        adaptability_score,
+        professionalism_score,
+        total_score: total
+      },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
     recalculateFinalScore(student_id).catch(err => console.error('Recalculate final score error:', err))
     res.status(201).json({ id: result.lastInsertRowid, total_score: total })
   } catch (err) { next(err) }
 })
 
-router.post('/ai-comment', authenticate, requireRole('teacher'), async (req, res, next) => {
+router.post('/ai-comment', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
     const { expression_score, knowledge_score, adaptability_score, professionalism_score } = req.body
     const comment = await generateInterviewComment({

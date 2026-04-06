@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
+import { logOperation } from './logs.js'
 
 const router = Router()
 
@@ -44,6 +45,20 @@ router.put('/:studentId/resume-score', authenticate, requireRole('teacher', 'adm
 
     // 同时更新 resumes 表的 adjusted_score
     await db.prepare(`UPDATE resumes SET adjusted_score = $1 WHERE student_id = $2 AND status = 'active'`).run(resume_score, studentId)
+
+    // 记录日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '修改简历评分',
+      targetType: 'score',
+      targetId: parseInt(studentId),
+      targetName: `学生ID:${studentId}`,
+      details: { resume_score, final_score: finalScore },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
 
     res.json({ message: '简历评分已更新', resume_score, final_score: finalScore })
   } catch (err) { next(err) }
