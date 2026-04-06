@@ -2,13 +2,30 @@ import { Router } from 'express'
 import bcrypt from 'bcrypt'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
+import { logOperation } from './logs.js'
 
 const router = Router()
+
+// 辅助函数：记录操作日志
+async function recordLog(req, action, targetType, targetId, targetName, details = {}) {
+  await logOperation({
+    userId: req.user?.id,
+    username: req.user?.username || 'unknown',
+    role: req.user?.role || 'unknown',
+    action,
+    targetType,
+    targetId,
+    targetName,
+    details,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent']
+  })
+}
 
 // 获取当前用户信息（必须在 /:id 之前定义）
 router.get('/me', authenticate, async (req, res, next) => {
   try {
-    const user = await db.prepare('SELECT id, username, role, real_name, password_changed, major, skills, phone, email, school, profile_completed FROM users WHERE id = $1').get(req.user.id)
+    const user = await db.prepare('SELECT id, username, role, real_name, password_changed FROM users WHERE id = $1').get(req.user.id)
     if (!user) {
       return res.status(404).json({ code: 404, message: 'User not found' })
     }
@@ -16,45 +33,10 @@ router.get('/me', authenticate, async (req, res, next) => {
   } catch (err) { next(err) }
 })
 
-// 更新当前用户信息（学生完善个人信息）
-router.put('/me/profile', authenticate, requireRole('student'), async (req, res, next) => {
-  try {
-    const { real_name, major, skills, phone, email, school } = req.body
-
-    // 验证必填字段
-    if (!real_name || !major || !skills || !phone || !email || !school) {
-      return res.status(400).json({ code: 400, message: '所有字段都是必填的' })
-    }
-
-    // 验证技能长度
-    if (skills.length > 15) {
-      return res.status(400).json({ code: 400, message: '擅长技能不能超过15字' })
-    }
-
-    // 验证手机号格式
-    if (!/^1[3-9]\d{9}$/.test(phone)) {
-      return res.status(400).json({ code: 400, message: '请输入正确的手机号码' })
-    }
-
-    // 验证邮箱格式
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ code: 400, message: '请输入正确的邮箱地址' })
-    }
-
-    await db.prepare(`
-      UPDATE users
-      SET real_name = $1, major = $2, skills = $3, phone = $4, email = $5, school = $6, profile_completed = 1
-      WHERE id = $7
-    `).run(real_name, major, skills, phone, email, school, req.user.id)
-
-    res.json({ message: '个人信息已更新' })
-  } catch (err) { next(err) }
-})
-
 router.get('/', authenticate, requireRole('admin'), async (req, res, next) => {
   try {
     const { role } = req.query
-    let sql = 'SELECT id, username, role, real_name, password_changed, initial_password, major, skills, phone, email, school, profile_completed, created_at FROM users'
+    let sql = 'SELECT id, username, role, real_name, password_changed, initial_password, created_at FROM users'
     const params = []
     if (role) { sql += ' WHERE role = $1'; params.push(role) }
     const rows = await db.prepare(sql).all(...params)
@@ -73,6 +55,10 @@ router.post('/', authenticate, requireRole('admin'), async (req, res, next) => {
     }
     const hash = await bcrypt.hash(password, 10)
     const result = await db.prepare('INSERT INTO users (username, password_hash, role, real_name, initial_password) VALUES ($1, $2, $3, $4, $5) RETURNING id').run(username, hash, role, real_name, password)
+
+    // 记录日志
+    await recordLog(req, '添加用户', 'user', result.lastInsertRowid, username, { role, real_name })
+
     res.status(201).json({ id: result.lastInsertRowid })
   } catch (err) {
     if (err.message.includes('unique constraint') || err.message.includes('UNIQUE')) {
@@ -82,40 +68,184 @@ router.post('/', authenticate, requireRole('admin'), async (req, res, next) => {
   }
 })
 
+// 清空用户数据（保留账号密码）- 必须放在 /:id 路由之前
+router.post('/:id/clear-data', authenticate, requireRole('admin'), async (req, res, next) => {
+  try {
+    const userId = req.params.id
+
+    // 获取用户信息
+    const user = await db.prepare('SELECT role, username, real_name FROM users WHERE id = $1').get(userId)
+    if (!user) {
+      return res.status(404).json({ code: 404, message: '用户不存在' })
+    }
+
+    console.log(`[清空数据] 开始清空用户 ${user.username}(${user.role}) 的数据`)
+
+    // 使用事务清空数据
+    await db.transaction(async (t) => {
+      if (user.role === 'student') {
+        // 学生：删除简历、投递、面试、成绩
+        // 注意删除顺序：先删除引用其他表的记录，再删除被引用的记录
+        // applications 引用 resumes，所以先删除 applications
+
+        // 1. 删除面试记录
+        console.log(`[清空数据] 删除面试记录...`)
+        try {
+          const interviewResult = await t.prepare('DELETE FROM interviews WHERE student_id = $1').run(userId)
+          console.log(`[清空数据] 面试记录删除完成: ${interviewResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 删除面试记录跳过: ${e.message}`)
+        }
+
+        // 2. 删除最终成绩
+        console.log(`[清空数据] 删除最终成绩...`)
+        try {
+          const scoreResult = await t.prepare('DELETE FROM final_scores WHERE student_id = $1').run(userId)
+          console.log(`[清空数据] 最终成绩删除完成: ${scoreResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 删除最终成绩跳过: ${e.message}`)
+        }
+
+        // 3. 删除申请记录（必须在删除简历之前）
+        console.log(`[清空数据] 删除申请记录...`)
+        try {
+          const appResult = await t.prepare('DELETE FROM applications WHERE student_id = $1').run(userId)
+          console.log(`[清空数据] 申请记录删除完成: ${appResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 删除申请记录跳过: ${e.message}`)
+        }
+
+        // 4. 删除简历记录（在申请记录之后）
+        console.log(`[清空数据] 删除简历记录...`)
+        try {
+          const resumeResult = await t.prepare('DELETE FROM resumes WHERE student_id = $1').run(userId)
+          console.log(`[清空数据] 简历记录删除完成: ${resumeResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 删除简历记录跳过: ${e.message}`)
+        }
+
+        // 5. 删除岗位匹配记录（忽略表不存在的错误）
+        console.log(`[清空数据] 删除岗位匹配记录...`)
+        try {
+          const matchResult = await t.prepare('DELETE FROM job_resume_matches WHERE student_id = $1').run(userId)
+          console.log(`[清空数据] 岗位匹配记录删除完成: ${matchResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 删除岗位匹配记录跳过: ${e.message}`)
+        }
+      } else if (user.role === 'teacher') {
+        // 教师：删除面试记录、评分记录，但保留账号
+        // 1. 删除面试记录
+        console.log(`[清空数据] 删除教师面试记录...`)
+        try {
+          const interviewResult = await t.prepare('DELETE FROM interviews WHERE teacher_id = $1').run(userId)
+          console.log(`[清空数据] 教师面试记录删除完成: ${interviewResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 删除教师面试记录跳过: ${e.message}`)
+        }
+
+        // 2. 将申请记录的 reviewer_id 设为 NULL
+        console.log(`[清空数据] 重置申请记录评审人...`)
+        try {
+          const reviewResult = await t.prepare('UPDATE applications SET reviewer_id = NULL WHERE reviewer_id = $1').run(userId)
+          console.log(`[清空数据] 申请记录评审人重置完成: ${reviewResult?.changes || 0} 条`)
+        } catch (e) {
+          console.log(`[清空数据] 重置申请记录评审人跳过: ${e.message}`)
+        }
+      }
+      // 管理员没有业务数据需要清空
+    })
+
+    console.log(`[清空数据] 用户 ${user.username} 的数据清空完成`)
+
+    // 记录日志
+    await recordLog(req, '清空用户数据', 'user', parseInt(userId), user.username,
+      { role: user.role, real_name: user.real_name })
+
+    res.json({ message: '用户数据已清空', cleared: true })
+  } catch (err) {
+    console.error('[清空数据] 错误:', err.message)
+    console.error(err.stack)
+    next(err)
+  }
+})
+
+// 修改用户信息（必须放在 /:id/clear-data 之后）
 router.put('/:id', authenticate, requireRole('admin'), async (req, res, next) => {
   try {
     const { password, real_name } = req.body
+    const userId = req.params.id
+
+    // 获取用户信息用于日志
+    const userInfo = await db.prepare('SELECT username, real_name FROM users WHERE id = $1').get(userId)
+
     const updates = []
     const params = []
     let paramIndex = 1
-    if (password !== undefined && password !== '') { updates.push(`password_hash = $${paramIndex}`); params.push(await bcrypt.hash(password, 10)); paramIndex++; updates.push(`initial_password = $${paramIndex}`); params.push(password); paramIndex++ }
-    if (real_name !== undefined) { updates.push(`real_name = $${paramIndex}`); params.push(real_name); paramIndex++ }
+    const updateDetails = {}
+
+    if (password !== undefined && password !== '') {
+      updates.push(`password_hash = $${paramIndex}`)
+      params.push(await bcrypt.hash(password, 10))
+      paramIndex++
+      updates.push(`initial_password = $${paramIndex}`)
+      params.push(password)
+      paramIndex++
+      updateDetails.passwordChanged = true
+    }
+    if (real_name !== undefined) {
+      updates.push(`real_name = $${paramIndex}`)
+      params.push(real_name)
+      paramIndex++
+      updateDetails.real_name = real_name
+    }
     if (updates.length === 0) return res.status(400).json({ code: 400, message: 'No fields to update' })
-    params.push(req.params.id)
+    params.push(userId)
     await db.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = $${paramIndex}`).run(...params)
+
+    // 记录日志
+    await recordLog(req, '修改用户', 'user', parseInt(userId), userInfo?.username, updateDetails)
+
     res.json({ message: 'User updated' })
   } catch (err) { next(err) }
 })
 
+// 删除用户（必须放在 /:id/clear-data 之后）
 router.delete('/:id', authenticate, requireRole('admin'), async (req, res, next) => {
   try {
     const userId = req.params.id
 
+    // 检查要删除的用户是否是管理员
+    const userToDelete = await db.prepare('SELECT role, username, real_name FROM users WHERE id = $1').get(userId)
+    if (!userToDelete) {
+      return res.status(404).json({ code: 404, message: 'User not found' })
+    }
+
+    // 如果是管理员，检查是否还有其他管理员
+    if (userToDelete.role === 'admin') {
+      const adminCount = await db.prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'").get()
+      if (adminCount.count <= 1) {
+        return res.status(400).json({ code: 400, message: '系统必须保留至少一位管理员，无法删除最后一位管理员' })
+      }
+    }
+
     // 使用事务删除关联记录和用户
     await db.transaction(async (t) => {
-      // 1. 删除面试记录
+      // 1. 将操作日志的 user_id 设为 NULL（保留审计记录）
+      await t.prepare('UPDATE operation_logs SET user_id = NULL WHERE user_id = $1').run(userId)
+
+      // 2. 删除面试记录
       await t.prepare('DELETE FROM interviews WHERE student_id = $1 OR teacher_id = $1').run(userId)
 
-      // 2. 删除最终成绩
+      // 3. 删除最终成绩
       await t.prepare('DELETE FROM final_scores WHERE student_id = $1').run(userId)
 
-      // 3. 删除申请记录（需要先删除关联的interviews，上面已处理）
+      // 4. 删除申请记录（需要先删除关联的interviews，上面已处理）
       await t.prepare('DELETE FROM applications WHERE student_id = $1 OR reviewer_id = $1').run(userId)
 
-      // 4. 删除简历记录
+      // 5. 删除简历记录
       await t.prepare('DELETE FROM resumes WHERE student_id = $1').run(userId)
 
-      // 5. 删除用户创建的岗位（可选，根据业务需求）
+      // 6. 删除用户创建的岗位（可选，根据业务需求）
       // 如果有岗位关联，先处理岗位下的申请
       const jobs = await t.prepare('SELECT id FROM jobs WHERE admin_id = $1').all(userId)
       for (const job of jobs) {
@@ -123,9 +253,13 @@ router.delete('/:id', authenticate, requireRole('admin'), async (req, res, next)
       }
       await t.prepare('DELETE FROM jobs WHERE admin_id = $1').run(userId)
 
-      // 6. 最后删除用户
+      // 7. 最后删除用户
       await t.prepare('DELETE FROM users WHERE id = $1').run(userId)
     })
+
+    // 记录日志
+    await recordLog(req, '删除用户', 'user', parseInt(userId), userToDelete.username,
+      { role: userToDelete.role, real_name: userToDelete.real_name })
 
     res.json({ message: 'User deleted' })
   } catch (err) { next(err) }

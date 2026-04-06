@@ -2,13 +2,14 @@ import { Router } from 'express'
 import bcrypt from 'bcrypt'
 import { db } from '../db.js'
 import { signToken, authenticate } from '../middleware/auth.js'
+import { logOperation } from './logs.js'
 
 const router = Router()
 
 router.post('/login', async (req, res, next) => {
   try {
     const { username, password } = req.body
-    const user = await db.prepare('SELECT * FROM users WHERE username = $1').get(username)
+    const user = await db.prepare('SELECT id, username, role, password_hash, password_changed, real_name FROM users WHERE username = $1').get(username)
     if (!user) return res.status(401).json({ code: 401, message: 'Invalid credentials' })
     const valid = await bcrypt.compare(password, user.password_hash)
     if (!valid) return res.status(401).json({ code: 401, message: 'Invalid credentials' })
@@ -20,6 +21,21 @@ router.post('/login', async (req, res, next) => {
     }
 
     const token = signToken({ id: user.id, role: user.role, username: user.username })
+
+    // 记录登录日志
+    await logOperation({
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      action: '用户登录',
+      targetType: 'user',
+      targetId: user.id,
+      targetName: user.username,
+      details: { real_name: user.real_name },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
     res.json({
       token,
       role: user.role,
@@ -40,7 +56,7 @@ router.get('/me', authenticate, async (req, res, next) => {
 router.post('/change-password', authenticate, async (req, res, next) => {
   try {
     const { oldPassword, newPassword } = req.body
-    const user = await db.prepare('SELECT * FROM users WHERE id = $1').get(req.user.id)
+    const user = await db.prepare('SELECT id, password_hash FROM users WHERE id = $1').get(req.user.id)
     const valid = await bcrypt.compare(oldPassword, user.password_hash)
     if (!valid) return res.status(400).json({ code: 400, message: 'Old password incorrect' })
     const hash = await bcrypt.hash(newPassword, 10)
