@@ -11,6 +11,11 @@
     </div>
     <div class="jobs-grid">
       <div v-for="job in jobs" :key="job.id" class="job-card" @click="openDetail(job)">
+        <!-- 匹配度徽章 -->
+        <div v-if="job.match_score !== undefined" class="match-badge" :class="'match-level-' + getMatchLevel(job.match_score)">
+          <div class="match-score">{{ job.match_score }}%</div>
+          <div class="match-label">{{ job.match_label }}</div>
+        </div>
         <div class="job-card-header">
           <div class="job-title">{{ job.title }}</div>
           <div class="job-salary">{{ job.salary_range || '薪资面议' }}</div>
@@ -219,9 +224,16 @@ async function applyFromDetail() {
   closeDetail()
 }
 async function load() {
-  const params = {}
+  const params = { include_matches: true }
   if (category.value) params.category = category.value
   jobs.value = await request.get('/api/jobs', { params })
+  // 按匹配度降序排序（有匹配度的排在前面）
+  jobs.value.sort((a, b) => {
+    if (a.match_score === undefined && b.match_score === undefined) return 0
+    if (a.match_score === undefined) return 1
+    if (b.match_score === undefined) return -1
+    return b.match_score - a.match_score
+  })
 }
 function showToast(message) {
   toastMessage.value = message
@@ -230,6 +242,13 @@ function showToast(message) {
   toastTimer = setTimeout(() => {
     showSuccessToast.value = false
   }, 3000)
+}
+
+function getMatchLevel(score) {
+  if (score >= 85) return 'high'
+  if (score >= 70) return 'good'
+  if (score >= 50) return 'medium'
+  return 'low'
 }
 
 async function apply(job) {
@@ -254,12 +273,9 @@ async function apply(job) {
       showToast('同学！简历投递上限，每人最多投递5次')
       return
     }
-    // 立即显示成功弹窗，不等待AI处理
+    // 等待后端响应后再显示提示
+    await request.post('/api/applications', { job_id: job.id, resume_id: active.id })
     showToast('同学你好！投递成功3分钟以后将会在我的投递中显示')
-    // 异步提交，不阻塞弹窗显示
-    request.post('/api/applications', { job_id: job.id, resume_id: active.id }).catch(error => {
-      console.error('投递失败:', error)
-    })
   } catch (error) {
     const msg = error.response?.data?.message || error.message || '投递失败，请重试'
     showToast(msg)
@@ -455,6 +471,50 @@ async function apply(job) {
   background: #fee2e2;
   color: #dc2626;
   font-weight: 600;
+}
+
+.match-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.match-score {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.match-label {
+  font-size: 0.75rem;
+}
+
+.match-level-high {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.match-level-good {
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  color: #1e40af;
+  border: 1px solid #93c5fd;
+}
+
+.match-level-medium {
+  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+
+.match-level-low {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  color: #4b5563;
+  border: 1px solid #d1d5db;
 }
 
 .job-divider {
