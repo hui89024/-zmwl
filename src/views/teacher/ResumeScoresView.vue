@@ -99,10 +99,10 @@
               <span v-else class="text-muted">-</span>
             </td>
             <td>
-              <button class="btn-primary btn-sm" :class="{ 'btn-evaluated': r.ai_suggestion && r.modification_type === 'active' }" @click="openEvaluateModal(r)">
+              <button class="btn-primary btn-sm" :class="{ 'btn-evaluated': hasValidSuggestion(r.ai_suggestion) && r.modification_type === 'active' }" @click="openEvaluateModal(r)">
                 {{ getEvaluateButtonText(r) }}
               </button>
-              <button v-if="r.ai_suggestion" class="btn-danger btn-sm" @click="revokeEvaluation(r)">
+              <button v-if="hasValidSuggestion(r.ai_suggestion)" class="btn-danger btn-sm" @click="revokeEvaluation(r)">
                 撤销评价
               </button>
             </td>
@@ -343,7 +343,8 @@ function getEvaluateButtonText(resume) {
   if (resume.modification_type === 'suggestion_modified') {
     return '重新评价'
   }
-  return resume.ai_suggestion ? '已评价' : '评价'
+  // 只有有效的教师评价才显示"已评价"
+  return hasValidSuggestion(resume.ai_suggestion) ? '已评价' : '评价'
 }
 
 // 查看原意见（从列表点击"修改意见修改"）
@@ -475,12 +476,23 @@ async function saveScore(resume) {
   }
 }
 
+// 检查是否有有效的教师评价（排除AI错误消息）
+function hasValidSuggestion(aiSuggestion) {
+  if (!aiSuggestion || aiSuggestion.trim() === '') return false
+  // 排除AI评估失败的错误消息
+  if (aiSuggestion.includes('AI evaluation failed')) return false
+  if (aiSuggestion.includes('AI not configured')) return false
+  if (aiSuggestion.includes('Parse failed')) return false
+  return true
+}
+
 // 打开评价弹窗
 function openEvaluateModal(resume) {
   currentResume.value = resume
   modalScore.value = resume.adjusted_score || resume.auto_score || 0
   // 解析已有的建议，判断是修改意见还是评价
-  const suggestion = resume.ai_suggestion || ''
+  // 只使用有效的教师评价，忽略AI错误消息
+  const suggestion = hasValidSuggestion(resume.ai_suggestion) ? resume.ai_suggestion : ''
   if (suggestion.startsWith('[需要修改]')) {
     needModify.value = true
     modifySuggestion.value = suggestion.replace('[需要修改]', '').trim()

@@ -176,11 +176,11 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
           parsedText,
           aiResult.score,
           aiResult.score,
-          '', // 清空老师意见
+          '', // 清空老师意见 - AI评估失败消息不应保存到这里
           modificationType,
           previousSuggestion,
           JSON.stringify(aiResult.dimensions || {}),
-          aiResult.score !== aiResult.score ? existingResume.auto_score : (existingResume.auto_score || null), // 保存上次评分用于对比
+          existingResume.auto_score || null, // 保存上次评分用于对比
           aiResult.improvement || null,
           aiResult.newStrengths || null,
           aiResult.remainingIssues || null,
@@ -218,6 +218,7 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
         })
       } else {
         // 新建模式（学生第一次上传）
+        // 注意：ai_suggestion 字段只存储教师评价，不存储AI评估结果或错误消息
         const result = await db.prepare(
           'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion, ai_dimensions) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id'
         ).run(
@@ -228,7 +229,7 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
           parsedText,
           aiResult.score,
           aiResult.score,
-          aiResult.reason || '',
+          '', // ai_suggestion 只存储教师评价，不存储AI评估结果
           JSON.stringify(aiResult.dimensions || {})
         )
 

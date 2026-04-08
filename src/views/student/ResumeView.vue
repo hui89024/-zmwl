@@ -68,13 +68,13 @@
             <td><span class="score">{{ r.auto_score ? Number(r.auto_score).toFixed(2) : '-' }}</span></td>
             <td><span class="score">{{ r.adjusted_score ? Number(r.adjusted_score).toFixed(2) : '-' }}</span></td>
             <td>
-              <template v-if="r.ai_suggestion">
+              <template v-if="hasValidSuggestion(r.ai_suggestion)">
                 <button class="btn-link" @click="viewSuggestion(r)">查看意见</button>
               </template>
               <span v-else class="text-muted">-</span>
             </td>
             <td>
-              <template v-if="r.ai_suggestion && r.ai_suggestion.includes('[需要修改]')">
+              <template v-if="hasValidSuggestion(r.ai_suggestion) && r.ai_suggestion.includes('[需要修改]')">
                 <button class="btn-success btn-xs" @click="reuploadFromList(r)">重新上传</button>
               </template>
               <template v-else>
@@ -98,7 +98,7 @@
             <div class="modal-body">
               <div class="suggestion-content">{{ currentSuggestion }}</div>
               <!-- 只有老师勾选"需要修改"时才显示重新上传按钮 -->
-              <div v-if="currentSuggestion && currentSuggestion.includes('[需要修改]')" class="reupload-hint">
+              <div v-if="currentSuggestion && hasValidSuggestion(currentSuggestion) && currentSuggestion.includes('[需要修改]')" class="reupload-hint">
                 <p>教师要求修改简历，请重新上传新版本。</p>
                 <button class="btn-secondary btn-reupload" @click="reuploadFromSuggestion">重新上传简历</button>
               </div>
@@ -233,6 +233,16 @@ function decodeFileName(fileName) {
     // 如果解码失败，返回原始文件名
     return fileName
   }
+}
+
+// 检查是否有有效的教师评价（排除AI错误消息）
+function hasValidSuggestion(aiSuggestion) {
+  if (!aiSuggestion || aiSuggestion.trim() === '') return false
+  // 排除AI评估失败的错误消息
+  if (aiSuggestion.includes('AI evaluation failed')) return false
+  if (aiSuggestion.includes('AI not configured')) return false
+  if (aiSuggestion.includes('Parse failed')) return false
+  return true
 }
 
 async function upload() {
