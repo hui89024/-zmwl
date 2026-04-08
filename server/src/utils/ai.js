@@ -7,70 +7,205 @@ const client = apiKey ? new Anthropic({ apiKey }) : null
 
 export async function evaluateResume(text) {
   const config = await getActiveConfig()
-  if (!config) return { score: 60, reason: 'AI not configured' }
+  if (!config) return { score: 60, reason: 'AI not configured', dimensions: {} }
 
   try {
-    const prompt = `你是一位 HR 专家，请根据以下简历内容给出一个百分制评分（0-100），并简要说明理由。以 JSON 格式返回，字段为 score 和 reason。简历内容：\n\n${text.slice(0, 4000)}`
+    const prompt = `你是一位资深HR专家，负责评估学生求职简历。请根据以下简历内容，从多个维度进行专业评估。
+
+## 评估维度（总分100分）
+
+### 1. 基本信息与结构（15分）
+- 简历格式是否规范、清晰
+- 信息是否完整（姓名、联系方式、教育背景）
+- 整体结构是否合理
+
+### 2. 教育背景（15分）
+- 学校层次与专业相关性
+- GPA/排名/奖学金等亮点
+- 学术成就与岗位匹配度
+
+### 3. 实习/实践经验（25分）
+- 实习经历的质量和相关性
+- 工作内容的具体程度（是否量化成果）
+- 能力提升与岗位匹配度
+
+### 4. 技能与特长（20分）
+- 专业技能与岗位要求匹配度
+- 技能证书、语言能力等
+- 技能的广度和深度
+
+### 5. 项目/校园活动（15分）
+- 项目经历的含金量
+- 担任角色与贡献度
+- 成果与影响力
+
+### 6. 自我评价与潜力（10分）
+- 自我认知是否清晰
+- 职业规划是否明确
+- 发展潜力评估
+
+---
+
+## 简历内容：
+${text.slice(0, 4000)}
+
+## 输出要求：
+请返回JSON格式：
+{
+  "score": 85,
+  "dimensions": {
+    "basic": 12,
+    "education": 13,
+    "experience": 22,
+    "skills": 16,
+    "projects": 12,
+    "potential": 10
+  },
+  "strengths": "优点1；优点2；优点3",
+  "weaknesses": "不足1；不足2；不足3",
+  "reason": "综合评价理由"
+}`
 
     if (config.provider === 'anthropic') {
       const client = createAIClient(config)
       const response = await client.messages.create({
         model: config.model,
-        max_tokens: config.maxTokens || 512,
+        max_tokens: config.maxTokens || 1024,
         messages: [{ role: 'user', content: prompt }]
       })
       const textContent = response.content?.[0]?.text
-      if (!textContent) return { score: 60, reason: 'AI evaluation failed' }
-      return parseJSONResponse(textContent)
+      if (!textContent) return { score: 60, reason: 'AI evaluation failed', dimensions: {} }
+      return parseResumeResponse(textContent)
     } else {
-      // openai compatible
       const client = createAIClient(config)
       const response = await client.chat.completions.create({
         model: config.model,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: config.maxTokens || 512,
+        max_tokens: config.maxTokens || 1024,
         temperature: config.temperature
       })
       const textContent = response.choices?.[0]?.message?.content
-      if (!textContent) return { score: 60, reason: 'AI evaluation failed' }
-      return parseJSONResponse(textContent)
+      if (!textContent) return { score: 60, reason: 'AI evaluation failed', dimensions: {} }
+      return parseResumeResponse(textContent)
     }
   } catch (err) {
-    return { score: 60, reason: 'AI evaluation failed: ' + err.message }
+    return { score: 60, reason: 'AI evaluation failed: ' + err.message, dimensions: {} }
   }
 }
 
-export async function evaluateJobMatch(resumeText, job) {
+// 二次评分（修改后重新评分）
+export async function reEvaluateResume(text, previousScore, previousReason, previousDimensions) {
   const config = await getActiveConfig()
-  if (!config) return { match_score: 60, suggestion: 'AI not configured', pass_recommendation: true }
+  if (!config) return { score: 60, reason: 'AI not configured', improved: false, dimensions: {} }
+
+  // 构建上次维度的描述
+  let previousDimensionsStr = ''
+  if (previousDimensions) {
+    previousDimensionsStr = `
+## 上次详细维度评分（满分100分）
+- 基本信息与结构：${previousDimensions.basic || '?'}/15分
+- 教育背景：${previousDimensions.education || '?'}/15分
+- 实习/实践经验：${previousDimensions.experience || '?'}/25分
+- 技能与特长：${previousDimensions.skills || '?'}/20分
+- 项目/校园活动：${previousDimensions.projects || '?'}/15分
+- 自我评价与潜力：${previousDimensions.potential || '?'}/10分`
+  }
 
   try {
-    const prompt = `你是一位招聘专员。请根据以下简历和岗位信息，评估匹配度并给出建议。以 JSON 格式返回，字段为 match_score、suggestion、pass_recommendation（布尔值）。\n\n简历：\n${resumeText.slice(0, 2000)}\n\n岗位：${job.title}\n公司：${job.company}\n要求：${job.requirements}\n职责：${job.description}`
+    const prompt = `你是一位资深HR专家，负责评估学生修改后的求职简历，并与之前的评分进行对比分析。
+
+## 上次评分概况
+- 上次总分：${previousScore}分${previousDimensionsStr}
+- 上次评价：${previousReason || '无'}
+
+## 本次评估维度（总分100分）：
+
+### 1. 基本信息与结构（15分）
+- 简历格式是否规范、清晰
+- 信息是否完整（姓名、联系方式、教育背景）
+- 整体结构是否合理
+
+### 2. 教育背景（15分）
+- 学校层次与专业相关性
+- GPA/排名/奖学金等亮点
+- 学术成就与岗位匹配度
+
+### 3. 实习/实践经验（25分）
+- 实习经历的质量和相关性
+- 工作内容的具体程度（是否量化成果）
+- 能力提升与岗位匹配度
+
+### 4. 技能与特长（20分）
+- 专业技能与岗位要求匹配度
+- 技能证书、语言能力等
+- 技能的广度和深度
+
+### 5. 项目/校园活动（15分）
+- 项目经历的含金量
+- 担任角色与贡献度
+- 成果与影响力
+
+### 6. 自我评价与潜力（10分）
+- 自我认知是否清晰
+- 职业规划是否明确
+- 发展潜力评估
+
+---
+
+## 本次简历内容：
+${text.slice(0, 4000)}
+
+## 评分原则：
+1. 本次评分应基于本次简历的实际内容，独立评估每个维度
+2. 如果简历内容与上次相同，分数应保持一致
+3. 只有当简历内容确实有改进时，才应提高对应维度的分数
+4. 如果简历内容有缺失或错误，应适当降低对应维度分数
+5. 重点关注哪些方面确实改进了，哪些方面退步了
+
+## 输出要求：
+请返回JSON格式：
+{
+  "score": 85,
+  "improved": true,
+  "improvement": "具体改进了什么",
+  "dimensions": {
+    "basic": 12,
+    "education": 13,
+    "experience": 22,
+    "skills": 16,
+    "projects": 12,
+    "potential": 10
+  },
+  "newStrengths": "本次新增的亮点",
+  "remainingIssues": "仍未改进的问题",
+  "newIssues": "本次新出现的问题",
+  "reason": "本次评分综合理由"
+}`
 
     if (config.provider === 'anthropic') {
       const client = createAIClient(config)
       const response = await client.messages.create({
         model: config.model,
-        max_tokens: config.maxTokens || 512,
+        max_tokens: config.maxTokens || 1024,
         messages: [{ role: 'user', content: prompt }]
       })
       const textContent = response.content?.[0]?.text
-      if (!textContent) return { match_score: 60, suggestion: 'AI evaluation failed', pass_recommendation: true }
-      return parseJSONResponse(textContent)
+      if (!textContent) return { score: 60, reason: 'AI evaluation failed', improved: false, dimensions: {} }
+      return parseReEvaluateResponse(textContent)
     } else {
       const client = createAIClient(config)
       const response = await client.chat.completions.create({
         model: config.model,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: config.maxTokens || 512,
+        max_tokens: config.maxTokens || 1024,
         temperature: config.temperature
       })
       const textContent = response.choices?.[0]?.message?.content
-      if (!textContent) return { match_score: 60, suggestion: 'AI evaluation failed', pass_recommendation: true }
-      return parseJSONResponse(textContent)
+      if (!textContent) return { score: 60, reason: 'AI evaluation failed', improved: false, dimensions: {} }
+      return parseReEvaluateResponse(textContent)
     }
   } catch (err) {
-    return { match_score: 60, suggestion: 'AI evaluation failed: ' + err.message, pass_recommendation: true }
+    return { score: 60, reason: 'AI evaluation failed: ' + err.message, improved: false, dimensions: {} }
   }
 }
 
@@ -134,6 +269,72 @@ export async function generateFinalFeedback(resumeScore, interview, jobTitles) {
   }
 }
 
+export async function evaluateJobMatch(resumeText, job) {
+  const config = await getActiveConfig()
+  if (!config) return { match_score: 60, suggestion: 'AI not configured', pass_recommendation: true }
+
+  try {
+    const prompt = `你是一位资深 HR，请根据以下简历和岗位信息评估匹配度。
+
+简历：
+${resumeText.slice(0, 3000)}
+
+岗位：${job.title}
+公司：${job.company}
+要求：${job.requirements || '无特殊要求'}
+描述：${job.description || '无描述'}
+
+请评估简历与岗位的匹配程度，并给出是否建议通过。
+请以 JSON 格式返回，字段为 match_score（0-100的整数，表示匹配分数）和 suggestion（一句话建议理由，不超过50字）和 pass_recommendation（boolean，是否建议通过）。
+
+JSON格式：
+{
+  "match_score": 85,
+  "suggestion": "简历与岗位要求高度匹配，建议通过",
+  "pass_recommendation": true
+}`
+
+    if (config.provider === 'anthropic') {
+      const client = createAIClient(config)
+      const response = await client.messages.create({
+        model: config.model,
+        max_tokens: config.maxTokens || 256,
+        messages: [{ role: 'user', content: prompt }]
+      })
+      const textContent = response.content?.[0]?.text
+      if (!textContent) return { match_score: 60, suggestion: 'AI evaluation failed', pass_recommendation: true }
+      return parseJobMatchResponse(textContent)
+    } else {
+      const client = createAIClient(config)
+      const response = await client.chat.completions.create({
+        model: config.model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: config.maxTokens || 256,
+        temperature: config.temperature
+      })
+      const textContent = response.choices?.[0]?.message?.content
+      if (!textContent) return { match_score: 60, suggestion: 'AI evaluation failed', pass_recommendation: true }
+      return parseJobMatchResponse(textContent)
+    }
+  } catch (err) {
+    console.error('Evaluate job match error:', err)
+    return { match_score: 60, suggestion: 'AI evaluation failed: ' + err.message, pass_recommendation: true }
+  }
+}
+
+function parseJobMatchResponse(text) {
+  try {
+    const json = text.match(/\{[\s\S]*\}/)
+    if (json) {
+      const parsed = JSON.parse(json[0])
+      // 确保 match_score 是整数
+      parsed.match_score = Math.max(0, Math.min(100, Math.round(parsed.match_score || 60)))
+      return parsed
+    }
+  } catch {}
+  return { match_score: 60, suggestion: 'Parse failed', pass_recommendation: true }
+}
+
 export async function generateInterviewComment(scores) {
   const config = await getActiveConfig()
   if (!config) return 'AI not configured'
@@ -192,12 +393,157 @@ function parseJSONResponse(text) {
     const json = text.match(/\{[\s\S]*\}/)
     if (json) return JSON.parse(json[0])
   } catch {}
-  return { score: 60, reason: 'Parse failed', match_score: 60, suggestion: 'Parse failed', pass_recommendation: true }
+  return { score: 60, reason: 'Parse failed' }
+}
+
+// 解析简历评分响应（初次评分）
+function parseResumeResponse(text) {
+  try {
+    const json = text.match(/\{[\s\S]*\}/)
+    if (json) {
+      const parsed = JSON.parse(json[0])
+      // 确保必要字段存在
+      return {
+        score: Math.max(0, Math.min(100, Math.round(parsed.score || 60))),
+        dimensions: {
+          basic: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.basic || 10))),
+          education: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.education || 10))),
+          experience: Math.max(0, Math.min(25, Math.round(parsed.dimensions?.experience || 15))),
+          skills: Math.max(0, Math.min(20, Math.round(parsed.dimensions?.skills || 12))),
+          projects: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.projects || 10))),
+          potential: Math.max(0, Math.min(10, Math.round(parsed.dimensions?.potential || 6)))
+        },
+        strengths: parsed.strengths || '',
+        weaknesses: parsed.weaknesses || '',
+        reason: parsed.reason || ''
+      }
+    }
+  } catch (e) {
+    console.error('Parse resume response error:', e)
+  }
+  return { score: 60, dimensions: {}, strengths: '', weaknesses: '', reason: 'Parse failed' }
+}
+
+// 解析简历二次评分响应
+function parseReEvaluateResponse(text) {
+  try {
+    const json = text.match(/\{[\s\S]*\}/)
+    if (json) {
+      const parsed = JSON.parse(json[0])
+      return {
+        score: Math.max(0, Math.min(100, Math.round(parsed.score || 60))),
+        improved: parsed.improved || false,
+        improvement: parsed.improvement || '',
+        dimensions: {
+          basic: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.basic || 10))),
+          education: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.education || 10))),
+          experience: Math.max(0, Math.min(25, Math.round(parsed.dimensions?.experience || 15))),
+          skills: Math.max(0, Math.min(20, Math.round(parsed.dimensions?.skills || 12))),
+          projects: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.projects || 10))),
+          potential: Math.max(0, Math.min(10, Math.round(parsed.dimensions?.potential || 6)))
+        },
+        newStrengths: parsed.newStrengths || '',
+        remainingIssues: parsed.remainingIssues || '',
+        newIssues: parsed.newIssues || '',
+        reason: parsed.reason || ''
+      }
+    }
+  } catch (e) {
+    console.error('Parse re-evaluate response error:', e)
+  }
+  return { score: 60, improved: false, dimensions: {}, reason: 'Parse failed' }
 }
 
 export function maskApiKey(key) {
   if (!key || key.length < 13) return key
   return key.slice(0, 6) + '...' + key.slice(-6)
+}
+
+// 生成简历修改意见（简洁明了，告诉学生具体要改什么）
+export async function generateResumeModification(text, score) {
+  const config = await getActiveConfig()
+  if (!config) return '请修改简历：完善实习经历描述，量化工作成果'
+
+  try {
+    const prompt = `你是一位HR专家，需要给学生的简历提出具体、可操作的修改意见。
+
+简历：
+${text.slice(0, 3000)}
+
+## 要求：
+1. 直接给出修改意见，不要评价
+2. 意见要具体、可操作，比如"在实习经历中补充具体的工作内容和成果数据"
+3. 最多3条最关键的修改建议
+4. 用大白话，通俗易懂
+5. 不要超过50字
+
+直接输出修改意见，不要多余解释。`
+
+    if (config.provider === 'anthropic') {
+      const client = createAIClient(config)
+      const response = await client.messages.create({
+        model: config.model,
+        max_tokens: config.maxTokens || 200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+      return response.content?.[0]?.text?.trim() || '请修改简历内容'
+    } else {
+      const client = createAIClient(config)
+      const response = await client.chat.completions.create({
+        model: config.model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: config.maxTokens || 200,
+        temperature: config.temperature
+      })
+      return response.choices?.[0]?.message?.content?.trim() || '请修改简历内容'
+    }
+  } catch (err) {
+    console.error('Generate modification error:', err)
+    return '请修改简历：完善实习经历描述，量化工作成果'
+  }
+}
+
+// 生成简单评价（30字以内，大白话）
+export async function generateSimpleComment(text, score) {
+  const config = await getActiveConfig()
+  if (!config) return '简历整体还行，可进一步完善'
+
+  try {
+    const prompt = `你是一位HR专家，用简短的大白话评价这份简历。
+
+简历：
+${text.slice(0, 3000)}
+
+## 要求：
+1. 不超过30个字
+2. 用最通俗易懂的大白话
+3. 可以是正面评价，也可以指出小问题
+4. 不要用专业术语
+
+直接输出一句话评价，不要多余解释。`
+
+    if (config.provider === 'anthropic') {
+      const client = createAIClient(config)
+      const response = await client.messages.create({
+        model: config.model,
+        max_tokens: config.maxTokens || 100,
+        messages: [{ role: 'user', content: prompt }]
+      })
+      return response.content?.[0]?.text?.trim() || '简历整体还行，可进一步完善'
+    } else {
+      const client = createAIClient(config)
+      const response = await client.chat.completions.create({
+        model: config.model,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: config.maxTokens || 100,
+        temperature: config.temperature
+      })
+      return response.choices?.[0]?.message?.content?.trim() || '简历整体还行，可进一步完善'
+    }
+  } catch (err) {
+    console.error('Generate comment error:', err)
+    return '简历整体还行，可进一步完善'
+  }
 }
 
 export async function getActiveConfig() {
@@ -248,97 +594,4 @@ export async function testAIConnection(config) {
     })
     return { success: true, model: response.model || config.model }
   }
-}
-
-export async function analyzeJobMatch(resumeText, job) {
-  const config = await getActiveConfig()
-  if (!config) return { match_score: 60, match_label: '一般', match_reason: 'AI 未配置' }
-
-  try {
-    const prompt = `你是一位资深 HR，请根据以下简历和岗位信息评估匹配度。
-
-简历内容：
-${resumeText.slice(0, 3000)}
-
-岗位信息：
-- 名称：${job.title}
-- 公司：${job.company}
-- 要求：${job.requirements || '无'}
-- 职责：${job.description || '无'}
-- 经验要求：${job.experience_required || '无'}
-- 学历要求：${job.education_required || '无'}
-
-请以 JSON 格式返回，字段说明：
-- match_score: 0-100的整数，表示匹配分数
-- match_label: 根据分数选择"强烈推荐"(>=85)、"较适合"(70-84)、"一般"(50-69)、"不太适合"(<50)
-- match_reason: 一句话简述匹配理由，不超过30字
-
-示例输出：
-{
-  "match_score": 88,
-  "match_label": "强烈推荐",
-  "match_reason": "技术栈完全匹配，有3年相关经验"
-}`
-
-    const maxTokens = config.maxTokens || 512
-    let result
-
-    if (config.provider === 'anthropic') {
-      const client = createAIClient(config)
-      const response = await client.messages.create({
-        model: config.model,
-        max_tokens: maxTokens,
-        messages: [{ role: 'user', content: prompt }]
-      })
-      const textContent = response.content?.[0]?.text
-      if (!textContent) throw new Error('Empty response')
-      result = parseMatchResponse(textContent)
-    } else {
-      const client = createAIClient(config)
-      const response = await client.chat.completions.create({
-        model: config.model,
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: maxTokens,
-        temperature: config.temperature
-      })
-      const textContent = response.choices?.[0]?.message?.content
-      if (!textContent) throw new Error('Empty response')
-      result = parseMatchResponse(textContent)
-    }
-
-    return result
-  } catch (err) {
-    console.error('Analyze job match error:', err)
-    return { match_score: 60, match_label: '一般', match_reason: 'AI 分析失败' }
-  }
-}
-
-function parseMatchResponse(text) {
-  try {
-    const json = text.match(/\{[\s\S]*\}/)
-    if (json) {
-      const data = JSON.parse(json[0])
-      // 验证并规范化数据
-      let score = parseInt(data.match_score) || 60
-      score = Math.max(0, Math.min(100, score))
-
-      let label = data.match_label
-      if (!['强烈推荐', '较适合', '一般', '不太适合'].includes(label)) {
-        // 根据分数重新计算标签
-        if (score >= 85) label = '强烈推荐'
-        else if (score >= 70) label = '较适合'
-        else if (score >= 50) label = '一般'
-        else label = '不太适合'
-      }
-
-      return {
-        match_score: score,
-        match_label: label,
-        match_reason: (data.match_reason || '暂无匹配说明').slice(0, 50)
-      }
-    }
-  } catch (e) {
-    console.error('Parse match response error:', e)
-  }
-  return { match_score: 60, match_label: '一般', match_reason: '解析失败' }
 }

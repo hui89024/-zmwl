@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import bcrypt from 'bcrypt'
-import { db } from '../db.js'
+import { db, pool } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { logOperation } from './logs.js'
 
@@ -50,7 +50,7 @@ router.post('/', authenticate, requireRole('admin'), async (req, res, next) => {
     if (!username || !password || !role) {
       return res.status(400).json({ code: 400, message: 'username, password, role are required' })
     }
-    if (!['student','teacher','admin'].includes(role)) {
+    if (!['student','teacher','admin','interviewer'].includes(role)) {
       return res.status(400).json({ code: 400, message: 'Invalid role' })
     }
     const hash = await bcrypt.hash(password, 10)
@@ -124,32 +124,24 @@ router.post('/:id/clear-data', authenticate, requireRole('admin'), async (req, r
           console.log(`[清空数据] 删除简历记录跳过: ${e.message}`)
         }
 
-        // 5. 删除岗位匹配记录（忽略表不存在的错误）
-        console.log(`[清空数据] 删除岗位匹配记录...`)
-        try {
-          const matchResult = await t.prepare('DELETE FROM job_resume_matches WHERE student_id = $1').run(userId)
-          console.log(`[清空数据] 岗位匹配记录删除完成: ${matchResult?.changes || 0} 条`)
-        } catch (e) {
-          console.log(`[清空数据] 删除岗位匹配记录跳过: ${e.message}`)
-        }
-      } else if (user.role === 'teacher') {
-        // 教师：删除面试记录、评分记录，但保留账号
+      } else if (user.role === 'teacher' || user.role === 'interviewer') {
+        // 教师/面试官：删除面试记录、评分记录，但保留账号
         // 1. 删除面试记录
-        console.log(`[清空数据] 删除教师面试记录...`)
+        console.log(`[清空数据] 删除面试官面试记录...`)
         try {
           const interviewResult = await t.prepare('DELETE FROM interviews WHERE teacher_id = $1').run(userId)
-          console.log(`[清空数据] 教师面试记录删除完成: ${interviewResult?.changes || 0} 条`)
+          console.log(`[清空数据] 面试官面试记录删除完成: ${interviewResult?.changes || 0} 条`)
         } catch (e) {
-          console.log(`[清空数据] 删除教师面试记录跳过: ${e.message}`)
+          console.log(`[清空数据] 删除面试官面试记录跳过: ${e.message}`)
         }
 
         // 2. 将申请记录的 reviewer_id 设为 NULL
         console.log(`[清空数据] 重置申请记录评审人...`)
         try {
-          const reviewResult = await t.prepare('UPDATE applications SET reviewer_id = NULL WHERE reviewer_id = $1').run(userId)
-          console.log(`[清空数据] 申请记录评审人重置完成: ${reviewResult?.changes || 0} 条`)
+          const reviewResult = await t.prepare('UPDATE applications SET reviewer_id = NULL, interview_teacher_id = NULL, interview_time = NULL, interview_location = NULL WHERE reviewer_id = $1 OR interview_teacher_id = $1').run(userId)
+          console.log(`[清空数据] 申请记录评审人/面试官重置完成: ${reviewResult?.changes || 0} 条`)
         } catch (e) {
-          console.log(`[清空数据] 重置申请记录评审人跳过: ${e.message}`)
+          console.log(`[清空数据] 重置申请记录评审人/面试官跳过: ${e.message}`)
         }
       }
       // 管理员没有业务数据需要清空
@@ -228,38 +220,66 @@ router.delete('/:id', authenticate, requireRole('admin'), async (req, res, next)
       }
     }
 
-    // 使用事务删除关联记录和用户
-    await db.transaction(async (t) => {
+    // 记录要删除的用户信息用于日志
+    const deleteInfo = {
+      role: userToDelete.role,
+      real_name: userToDelete.real_name,
+      username: userToDelete.username
+    }
+
+    // 获取客户端连接用于手动控制事务
+    const client = await pool.connect()
+    
+    try {
+      await client.query('BEGIN')
+      
       // 1. 将操作日志的 user_id 设为 NULL（保留审计记录）
-      await t.prepare('UPDATE operation_logs SET user_id = NULL WHERE user_id = $1').run(userId)
+      await client.query('UPDATE operation_logs SET user_id = NULL WHERE user_id = $1', [userId])
 
-      // 2. 删除面试记录
-      await t.prepare('DELETE FROM interviews WHERE student_id = $1 OR teacher_id = $1').run(userId)
+      // 2. 清除该用户作为审核人的申请记录
+      await client.query('UPDATE applications SET reviewer_id = NULL WHERE reviewer_id = $1', [userId])
 
-      // 3. 删除最终成绩
-      await t.prepare('DELETE FROM final_scores WHERE student_id = $1').run(userId)
+      // 3. 清除该用户作为面试官的分配记录
+      await client.query('UPDATE applications SET interview_teacher_id = NULL, interview_time = NULL, interview_location = NULL WHERE interview_teacher_id = $1', [userId])
 
-      // 4. 删除申请记录（需要先删除关联的interviews，上面已处理）
-      await t.prepare('DELETE FROM applications WHERE student_id = $1 OR reviewer_id = $1').run(userId)
+      // 4. 删除面试记录
+      await client.query('DELETE FROM interviews WHERE student_id = $1 OR teacher_id = $1', [userId])
 
-      // 5. 删除简历记录
-      await t.prepare('DELETE FROM resumes WHERE student_id = $1').run(userId)
+      // 5. 删除最终成绩
+      await client.query('DELETE FROM final_scores WHERE student_id = $1', [userId])
 
-      // 6. 删除用户创建的岗位（可选，根据业务需求）
-      // 如果有岗位关联，先处理岗位下的申请
-      const jobs = await t.prepare('SELECT id FROM jobs WHERE admin_id = $1').all(userId)
-      for (const job of jobs) {
-        await t.prepare('DELETE FROM applications WHERE job_id = $1').run(job.id)
-      }
-      await t.prepare('DELETE FROM jobs WHERE admin_id = $1').run(userId)
+      // 6. 删除该学生创建的所有申请记录
+      await client.query('DELETE FROM applications WHERE student_id = $1', [userId])
 
-      // 7. 最后删除用户
-      await t.prepare('DELETE FROM users WHERE id = $1').run(userId)
-    })
+      // 7. 删除简历记录
+      await client.query('DELETE FROM resumes WHERE student_id = $1', [userId])
 
-    // 记录日志
-    await recordLog(req, '删除用户', 'user', parseInt(userId), userToDelete.username,
-      { role: userToDelete.role, real_name: userToDelete.real_name })
+      // 8. 删除签到码记录
+      await client.query('DELETE FROM sign_in_codes WHERE created_by = $1', [userId])
+
+      // 9. 删除用户创建的岗位
+      await client.query('DELETE FROM jobs WHERE admin_id = $1', [userId])
+
+      // 10. 删除面试地点记录
+      await client.query('DELETE FROM interview_locations WHERE created_by = $1', [userId])
+
+      // 11. 强制删除用户
+      await client.query('DELETE FROM users WHERE id = $1', [userId])
+      
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK')
+      throw err
+    } finally {
+      client.release()
+    }
+
+    // 记录日志（在事务外执行）
+    try {
+      await recordLog(req, '删除用户', 'user', parseInt(userId), userToDelete.username, deleteInfo)
+    } catch (logErr) {
+      console.error('记录日志失败:', logErr.message)
+    }
 
     res.json({ message: 'User deleted' })
   } catch (err) { next(err) }

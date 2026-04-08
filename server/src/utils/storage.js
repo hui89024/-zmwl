@@ -55,6 +55,11 @@ export async function getFileStream(objectName) {
   return await minioClient.getObject(bucketName, objectName)
 }
 
+// 生成预签名 URL（用于直接访问文件）
+export async function getPresignedUrl(objectName, expirySeconds = 24 * 60 * 60) {
+  return await minioClient.presignedGetObject(bucketName, objectName, expirySeconds)
+}
+
 // 删除文件
 export async function deleteFile(objectName) {
   await minioClient.removeObject(bucketName, objectName)

@@ -5,8 +5,8 @@ import fs from 'fs'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { extractText } from '../utils/parser.js'
-import { evaluateResume } from '../utils/ai.js'
-import { uploadFile, deleteFile, generateObjectName } from '../utils/storage.js'
+import { evaluateResume, reEvaluateResume, generateResumeModification, generateSimpleComment } from '../utils/ai.js'
+import { uploadFile, deleteFile, generateObjectName, getPresignedUrl } from '../utils/storage.js'
 
 const tempDir = process.env.TEMP_DIR || './temp'
 fs.mkdirSync(tempDir, { recursive: true })
@@ -44,13 +44,72 @@ function decodeFileName(fileName) {
 
 router.get('/', authenticate, requireRole('student'), async (req, res, next) => {
   try {
-    const rows = await db.prepare('SELECT id, file_name, auto_score, adjusted_score, status, created_at FROM resumes WHERE student_id = $1 AND status != $2 ORDER BY created_at DESC').all(req.user.id, 'deleted')
+    const rows = await db.prepare('SELECT id, file_name, auto_score, adjusted_score, ai_suggestion, status, modification_type, previous_suggestion, ai_dimensions, previous_score, improvement, new_strengths, remaining_issues, new_issues, created_at FROM resumes WHERE student_id = $1 AND status != $2 ORDER BY created_at DESC').all(req.user.id, 'deleted')
     // 解码文件名
     const decodedRows = rows.map(row => ({
       ...row,
-      file_name: decodeFileName(row.file_name)
+      file_name: decodeFileName(row.file_name),
+      ai_dimensions: typeof row.ai_dimensions === 'string' ? JSON.parse(row.ai_dimensions) : row.ai_dimensions
     }))
     res.json(decodedRows)
+  } catch (err) { next(err) }
+})
+
+// 获取所有学生的简历列表（教师/管理员查看）
+router.get('/all', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const rows = await db.prepare(`
+      SELECT 
+        r.id as resume_id,
+        r.file_name,
+        r.auto_score,
+        r.adjusted_score,
+        r.ai_suggestion,
+        r.modification_type,
+        r.previous_suggestion,
+        r.ai_dimensions,
+        r.previous_score,
+        r.improvement,
+        r.new_strengths,
+        r.remaining_issues,
+        r.new_issues,
+        r.created_at,
+        u.id as student_id,
+        u.username,
+        u.real_name
+      FROM resumes r
+      JOIN users u ON r.student_id = u.id
+      WHERE r.status != 'deleted'
+      ORDER BY r.created_at DESC
+    `).all()
+
+    // 解码文件名
+    const decodedRows = rows.map(row => ({
+      ...row,
+      file_name: decodeFileName(row.file_name),
+      ai_dimensions: typeof row.ai_dimensions === 'string' ? JSON.parse(row.ai_dimensions) : row.ai_dimensions
+    }))
+    res.json(decodedRows)
+  } catch (err) { next(err) }
+})
+
+// 获取简历下载 URL（预签名 URL，无需认证）
+router.get('/:id/download', authenticate, async (req, res, next) => {
+  try {
+    const resume = await db.prepare('SELECT object_name, file_name FROM resumes WHERE id = $1').get(req.params.id)
+    if (!resume) return res.status(404).json({ code: 404, message: '简历不存在' })
+
+    // 检查权限
+    if (req.user.role === 'student' && resume.student_id !== req.user.id) {
+      return res.status(403).json({ code: 403, message: '无权限查看此简历' })
+    }
+
+    // 生成预签名 URL（24小时有效）
+    const presignedUrl = await getPresignedUrl(resume.object_name, 24 * 60 * 60)
+    res.json({
+      url: presignedUrl,
+      file_name: decodeFileName(resume.file_name)
+    })
   } catch (err) { next(err) }
 })
 
@@ -72,17 +131,101 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
       const parsedText = await extractText(tempPath)
       const aiResult = await evaluateResume(parsedText)
 
-      // 保存到数据库
-      const result = await db.prepare('INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id').run(
-        req.user.id, uploadResult.url, objectName, encodeURIComponent(req.file.originalname), parsedText, aiResult.score, aiResult.score
-      )
+      // 检查学生是否已有简历记录
+      const existingResume = await db.prepare('SELECT * FROM resumes WHERE student_id = $1 AND status != $2 ORDER BY created_at DESC LIMIT 1').get(req.user.id, 'deleted')
 
-      res.status(201).json({
-        id: result.lastInsertRowid,
-        auto_score: aiResult.score,
-        reason: aiResult.reason,
-        file_name: req.file.originalname
-      })
+      if (existingResume) {
+        // 学生已有简历，需要删除旧记录，创建新记录
+
+        // 获取修改类型参数：suggestion_modified 或 student_modified
+        const modificationType = req.body.modification_type || 'student_modified'
+
+        // 如果是从意见修改，需要保存原意见
+        let previousSuggestion = null
+        if (modificationType === 'suggestion_modified') {
+          previousSuggestion = existingResume.ai_suggestion || ''
+        }
+
+        // 删除旧的对象存储文件
+        if (existingResume.object_name) {
+          try {
+            await deleteFile(existingResume.object_name)
+          } catch (e) {
+            console.error('删除旧简历文件失败:', e)
+          }
+        }
+
+        // 标记旧记录为已删除
+        await db.prepare("UPDATE resumes SET status = 'deleted' WHERE id = $1").run(existingResume.id)
+
+        // 如果有历史评分，使用二次评分
+        let aiResult = aiResult
+        if (existingResume.auto_score !== null && existingResume.auto_score !== undefined) {
+          const previousDimensions = existingResume.ai_dimensions ? JSON.parse(existingResume.ai_dimensions) : null
+          aiResult = await reEvaluateResume(parsedText, existingResume.auto_score, existingResume.ai_suggestion || '', previousDimensions)
+        }
+
+        // 创建新记录，清空老师评价，保留修改类型标识
+        const result = await db.prepare(
+          'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion, modification_type, previous_suggestion, ai_dimensions, previous_score, improvement, new_strengths, remaining_issues, new_issues) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id'
+        ).run(
+          req.user.id,
+          uploadResult.url,
+          objectName,
+          encodeURIComponent(req.file.originalname),
+          parsedText,
+          aiResult.score,
+          aiResult.score,
+          '', // 清空老师意见
+          modificationType,
+          previousSuggestion,
+          JSON.stringify(aiResult.dimensions || {}),
+          aiResult.score !== aiResult.score ? existingResume.auto_score : (existingResume.auto_score || null), // 保存上次评分用于对比
+          aiResult.improvement || null,
+          aiResult.newStrengths || null,
+          aiResult.remainingIssues || null,
+          aiResult.newIssues || null
+        )
+
+        res.status(201).json({
+          id: result.lastInsertRowid,
+          auto_score: aiResult.score,
+          reason: aiResult.reason,
+          dimensions: aiResult.dimensions || {},
+          improved: aiResult.improved,
+          improvement: aiResult.improvement,
+          new_strengths: aiResult.newStrengths,
+          remaining_issues: aiResult.remainingIssues,
+          new_issues: aiResult.newIssues,
+          file_name: req.file.originalname,
+          modification_type: modificationType,
+          previous_suggestion: previousSuggestion,
+          previous_score: existingResume.auto_score
+        })
+      } else {
+        // 新建模式（学生第一次上传）
+        const result = await db.prepare(
+          'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion, ai_dimensions) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id'
+        ).run(
+          req.user.id,
+          uploadResult.url,
+          objectName,
+          encodeURIComponent(req.file.originalname),
+          parsedText,
+          aiResult.score,
+          aiResult.score,
+          aiResult.reason || '',
+          JSON.stringify(aiResult.dimensions || {})
+        )
+
+        res.status(201).json({
+          id: result.lastInsertRowid,
+          auto_score: aiResult.score,
+          reason: aiResult.reason,
+          dimensions: aiResult.dimensions || {},
+          file_name: req.file.originalname
+        })
+      }
     } finally {
       // 清理临时文件
       try {
@@ -136,6 +279,62 @@ router.post('/:id/score', authenticate, requireRole('teacher', 'admin'), async (
 
     await db.prepare('UPDATE resumes SET adjusted_score = $1 WHERE id = $2').run(score, req.params.id)
     res.json({ message: '成绩已更新', score })
+  } catch (err) { next(err) }
+})
+
+// 更新简历建议/意见（教师/管理员使用）
+router.put('/:id/suggestion', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const { suggestion } = req.body
+
+    const resume = await db.prepare('SELECT * FROM resumes WHERE id = $1').get(req.params.id)
+    if (!resume) return res.status(404).json({ code: 404, message: '简历不存在' })
+
+    await db.prepare('UPDATE resumes SET ai_suggestion = $1 WHERE id = $2').run(suggestion || '', req.params.id)
+    res.json({ message: '建议已更新', suggestion })
+  } catch (err) { next(err) }
+})
+
+// AI生成简历评价（基于简历文本）
+router.post('/:id/ai-suggestion', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const { type } = req.body // type: 'modify' | 'praise'
+    const resume = await db.prepare('SELECT parsed_text, auto_score FROM resumes WHERE id = $1').get(req.params.id)
+    if (!resume) return res.status(404).json({ code: 404, message: '简历不存在' })
+
+    if (!resume.parsed_text) {
+      return res.status(400).json({ code: 400, message: '简历文本为空，无法生成评价' })
+    }
+
+    let suggestion = ''
+    if (type === 'modify') {
+      // 生成修改意见（简洁明了，告诉学生具体要改什么）
+      suggestion = await generateResumeModification(resume.parsed_text, resume.auto_score)
+    } else {
+      // 生成评价（30字以内，大白话）
+      suggestion = await generateSimpleComment(resume.parsed_text, resume.auto_score)
+    }
+
+    res.json({
+      message: 'AI生成成功',
+      suggestion
+    })
+  } catch (err) {
+    console.error('AI生成评价失败:', err)
+    next(err)
+  }
+})
+
+// 更新简历修改状态（教师使用，评价后清空 modification_type）
+router.put('/:id/modification-type', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const { modification_type } = req.body
+
+    const resume = await db.prepare('SELECT * FROM resumes WHERE id = $1').get(req.params.id)
+    if (!resume) return res.status(404).json({ code: 404, message: '简历不存在' })
+
+    await db.prepare('UPDATE resumes SET modification_type = $1 WHERE id = $2').run(modification_type || 'active', req.params.id)
+    res.json({ message: '修改状态已更新' })
   } catch (err) { next(err) }
 })
 

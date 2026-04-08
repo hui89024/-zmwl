@@ -1,8 +1,8 @@
 import { Router } from 'express'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
-import { evaluateJobMatch } from '../utils/ai.js'
 import { logOperation } from './logs.js'
+import { evaluateJobMatch } from '../utils/ai.js'
 
 const router = Router()
 
@@ -30,7 +30,8 @@ async function getJobApplicationCount(jobId) {
 
 router.get('/', authenticate, requireRole('student'), async (req, res, next) => {
   try {
-    const rows = await db.prepare(`SELECT a.*, j.title as job_title, j.company as job_company, r.file_name as resume_name
+    const rows = await db.prepare(`SELECT a.*, j.title as job_title, j.company as job_company, r.file_name as resume_name,
+      a.ai_match_score, a.ai_suggestion
       FROM applications a
       JOIN jobs j ON a.job_id = j.id
       JOIN resumes r ON a.resume_id = r.id
@@ -62,24 +63,43 @@ router.post('/', authenticate, requireRole('student'), async (req, res, next) =>
       return res.status(400).json({ code: 400, message: '该岗位投递已满，请投递其他岗位！' })
     }
 
-    // 先插入记录，初始状态为待审核
-    const result = await db.prepare('INSERT INTO applications (student_id, job_id, resume_id, ai_match_score, ai_suggestion, final_status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id').run(
-      req.user.id, job_id, resume_id, null, null, '待审核'
+    // 插入记录
+    const result = await db.prepare('INSERT INTO applications (student_id, job_id, resume_id, final_status) VALUES ($1, $2, $3, $4) RETURNING id').run(
+      req.user.id, job_id, resume_id, '待审核'
     )
-
-    // AI评估改为异步进行，不阻塞响应
-    evaluateJobMatch(resume.parsed_text, job).then(async match => {
-      const status = match.pass_recommendation ? '建议通过' : '建议不通过'
-      await db.prepare('UPDATE applications SET ai_match_score = $1, ai_suggestion = $2, final_status = $3 WHERE id = $4').run(
-        match.match_score, match.suggestion, status, result.lastInsertRowid
-      )
-    }).catch(err => {
-      console.error('AI评估失败:', err)
-      // AI评估失败时保持待审核状态
-    })
+    const applicationId = result.lastInsertRowid
 
     // 立即返回成功响应
-    res.status(201).json({ id: result.lastInsertRowid, status: '待审核', message: '投递成功，AI评估中' })
+    res.status(201).json({ id: applicationId, status: '待审核', message: '投递成功，正在分析...' })
+
+    // 异步调用 AI 分析匹配度（不阻塞响应）
+    ;(async () => {
+      try {
+        // 获取简历和岗位信息
+        const resume = await db.prepare('SELECT parsed_text FROM resumes WHERE id = $1').get(resume_id)
+        const jobInfo = await db.prepare('SELECT title, company, description, requirements FROM jobs WHERE id = $1').get(job_id)
+
+        if (resume?.parsed_text && jobInfo) {
+          // 调用 AI 评估匹配度
+          const aiResult = await evaluateJobMatch(resume.parsed_text, jobInfo)
+
+          // 确定建议状态
+          let suggestedStatus = '待审核'
+          if (aiResult.pass_recommendation !== undefined) {
+            suggestedStatus = aiResult.pass_recommendation ? '建议通过' : '建议不通过'
+          }
+
+          // 更新投递记录的 AI 分析结果
+          await db.prepare(
+            'UPDATE applications SET ai_match_score = $1, ai_suggestion = $2, final_status = $3 WHERE id = $4'
+          ).run(aiResult.match_score, aiResult.suggestion, suggestedStatus, applicationId)
+
+          console.log(`Application ${applicationId}: AI match score = ${aiResult.match_score}, suggestion = ${suggestedStatus}`)
+        }
+      } catch (err) {
+        console.error(`Application ${applicationId}: AI analysis failed:`, err.message)
+      }
+    })()
   } catch (err) { next(err) }
 })
 
@@ -97,7 +117,7 @@ router.post('/:id/withdraw', authenticate, requireRole('student'), async (req, r
 
 router.get('/review', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
-    const rows = await db.prepare(`SELECT a.*, u.real_name as student_name, j.title as job_title, j.company as job_company, j.requirements as job_requirements, r.id as resume_id, r.file_name as resume_file_name, r.file_path as resume_file_path, r.parsed_text as resume_content, r.adjusted_score as resume_score
+    const rows = await db.prepare(`SELECT a.*, u.real_name as student_name, j.title as job_title, j.company as job_company, j.requirements as job_requirements, r.id as resume_id, r.file_name as resume_file_name, r.file_path as resume_file_path, r.object_name as resume_object_name, r.parsed_text as resume_content, r.adjusted_score as resume_score, r.ai_suggestion as resume_ai_suggestion
       FROM applications a
       JOIN users u ON a.student_id = u.id
       JOIN jobs j ON a.job_id = j.id
@@ -106,7 +126,10 @@ router.get('/review', authenticate, requireRole('teacher', 'admin'), async (req,
     // 解码文件名
     const decodedRows = rows.map(row => ({
       ...row,
-      resume_file_name: decodeFileName(row.resume_file_name)
+      resume_file_name: decodeFileName(row.resume_file_name),
+      // 优先使用投递记录中的 AI 分析结果，否则使用简历表的 AI 建议
+      ai_match_score: row.ai_match_score,
+      ai_suggestion: row.ai_suggestion || row.resume_ai_suggestion
     }))
     res.json(decodedRows)
   } catch (err) { next(err) }

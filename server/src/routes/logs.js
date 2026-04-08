@@ -112,6 +112,44 @@ router.get('/actions', authenticate, requireRole('admin'), async (req, res, next
   }
 })
 
+// 清理旧日志（保留最新的指定数量）
+router.delete('/cleanup', authenticate, requireRole('admin'), async (req, res, next) => {
+  try {
+    const keepCount = 50 // 保留最新的50条
+
+    // 获取需要删除的日志ID（最前面的，即最旧的）
+    const toDelete = await db.prepare(`
+      SELECT id FROM operation_logs
+      ORDER BY created_at DESC
+      OFFSET $1
+    `).all(keepCount)
+
+    if (toDelete.length === 0) {
+      return res.json({
+        success: true,
+        message: '暂无需要清理的日志',
+        deletedCount: 0
+      })
+    }
+
+    const deleteIds = toDelete.map(item => item.id)
+    const placeholders = deleteIds.map((_, i) => `$${i + 1}`).join(',')
+
+    // 删除旧日志
+    const result = await db.prepare(`
+      DELETE FROM operation_logs WHERE id IN (${placeholders})
+    `).run(...deleteIds)
+
+    res.json({
+      success: true,
+      message: `成功清理 ${result.changes} 条旧日志`,
+      deletedCount: result.changes
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // 导出日志为CSV
 router.get('/export', authenticate, requireRole('admin'), async (req, res, next) => {
   try {

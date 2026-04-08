@@ -2,13 +2,12 @@ import { Router } from 'express'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { logOperation } from './logs.js'
-import { analyzeJobMatch } from '../utils/ai.js'
 
 const router = Router()
 
 router.get('/', authenticate, async (req, res, next) => {
   try {
-    const { category, is_active, include_matches } = req.query
+    const { category, is_active } = req.query
     let sql = 'SELECT * FROM jobs WHERE 1=1'
     const params = []
     let paramIndex = 1
@@ -22,20 +21,6 @@ router.get('/', authenticate, async (req, res, next) => {
     for (const job of rows) {
       const countRow = await db.prepare(`SELECT COUNT(*) as count FROM applications WHERE job_id = $1 AND final_status IN (${COUNTABLE_STATUSES.join(',')})`).get(job.id)
       job.applied_count = countRow.count
-    }
-
-    // 如果需要包含匹配度，查询当前用户的匹配数据
-    if (include_matches === 'true' && req.user) {
-      for (const job of rows) {
-        const matchRow = await db.prepare(
-          'SELECT match_score, match_label, match_reason FROM job_resume_matches WHERE student_id = $1 AND job_id = $2'
-        ).get(req.user.id, job.id)
-        if (matchRow) {
-          job.match_score = matchRow.match_score
-          job.match_label = matchRow.match_label
-          job.match_reason = matchRow.match_reason
-        }
-      }
     }
 
     res.json(rows)
@@ -122,43 +107,6 @@ router.delete('/:id', authenticate, requireRole('admin'), async (req, res, next)
     })
 
     res.json({ message: 'Job deleted' })
-  } catch (err) { next(err) }
-})
-
-// AI 分析所有岗位匹配度
-router.post('/analyze-matches', authenticate, requireRole('student'), async (req, res, next) => {
-  try {
-    // 获取学生当前激活的简历
-    const resume = await db.prepare("SELECT * FROM resumes WHERE student_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(req.user.id)
-    if (!resume || !resume.parsed_text) {
-      return res.status(400).json({ code: 400, message: '请先上传简历' })
-    }
-
-    // 获取所有活跃岗位
-    const jobs = await db.prepare('SELECT * FROM jobs WHERE is_active = 1').all()
-
-    const results = []
-    // 逐个分析岗位（这里用串行，避免同时大量 AI 调用）
-    for (const job of jobs) {
-      try {
-        const match = await analyzeJobMatch(resume.parsed_text, job)
-
-        // 保存或更新匹配结果
-        await db.prepare(`
-          INSERT INTO job_resume_matches (student_id, job_id, match_score, match_label, match_reason, created_at, updated_at)
-          VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-          ON CONFLICT (student_id, job_id)
-          DO UPDATE SET match_score = $3, match_label = $4, match_reason = $5, updated_at = NOW()
-        `).run(req.user.id, job.id, match.match_score, match.match_label, match.match_reason)
-
-        results.push({ job_id: job.id, ...match })
-      } catch (err) {
-        console.error(`分析岗位 ${job.id} 失败:`, err)
-        // 继续分析其他岗位
-      }
-    }
-
-    res.json({ analyzed: results.length, total: jobs.length, results })
   } catch (err) { next(err) }
 })
 
