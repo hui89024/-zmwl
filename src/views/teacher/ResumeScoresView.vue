@@ -102,6 +102,9 @@
               <button class="btn-primary btn-sm" :class="{ 'btn-evaluated': r.ai_suggestion && r.modification_type === 'active' }" @click="openEvaluateModal(r)">
                 {{ getEvaluateButtonText(r) }}
               </button>
+              <button v-if="r.ai_suggestion" class="btn-danger btn-sm" @click="revokeEvaluation(r)">
+                撤销评价
+              </button>
             </td>
           </tr>
           <tr v-if="filteredData.length === 0">
@@ -582,6 +585,28 @@ async function saveSuggestion() {
   }
 }
 
+// 撤销评价
+async function revokeEvaluation(resume) {
+  if (!confirm('确定要撤销对该简历的评价吗？撤销后学生将看不到评价内容。')) {
+    return
+  }
+
+  try {
+    await request.post(`/api/resumes/${resume.resume_id}/revoke-evaluation`)
+
+    // 更新本地数据
+    const localResume = data.value.find(r => r.resume_id === resume.resume_id)
+    if (localResume) {
+      localResume.ai_suggestion = ''
+      localResume.modification_type = 'active'
+      localResume.previous_suggestion = null
+    }
+    await proxy.$alert('评价已撤销！')
+  } catch (error) {
+    await proxy.$alert('撤销失败：' + (error.message || '未知错误'))
+  }
+}
+
 // 导出数据
 function exportToExcel() {
   const headers = ['排名', '姓名', '用户名', 'AI评分', '最终得分', '老师意见', '上传日期']
@@ -837,6 +862,21 @@ onMounted(() => {
 .btn-sm {
   padding: 4px 12px;
   font-size: 12px;
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #ff4d4f 0%, #f5222d 100%);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-left: 8px;
+}
+
+.btn-danger:hover {
+  background: linear-gradient(135deg, #f5222d 0%, #cf1322 100%);
+  box-shadow: 0 2px 8px rgba(245, 34, 45, 0.4);
 }
 
 /* 已评价按钮样式 */

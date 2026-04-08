@@ -48,6 +48,22 @@ router.post('/ai-reference', authenticate, requireRole('teacher', 'interviewer',
       JOIN jobs j ON a.job_id = j.id WHERE a.student_id = $1 AND a.final_status = '已通过' ORDER BY a.created_at DESC LIMIT 1`).get(student_id)
     if (!resume || !app) return res.status(400).json({ code: 400, message: '无有效简历或投递记录' })
     const reference = await generateInterviewReference(resume.parsed_text, app)
+
+    // 记录日志
+    const student = await db.prepare('SELECT username, real_name FROM users WHERE id = $1').get(student_id)
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'AI生成面试参考',
+      targetType: 'student',
+      targetId: parseInt(student_id),
+      targetName: student?.real_name || student?.username || `学生ID:${student_id}`,
+      details: { student_id, job_title: app?.title, company: app?.company },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
     res.json({ reference })
   } catch (err) { next(err) }
 })
@@ -107,6 +123,27 @@ router.post('/ai-comment', authenticate, requireRole('teacher', 'interviewer', '
       console.error('AI评语生成失败:', comment)
       return res.status(400).json({ code: 400, message: comment })
     }
+
+    // 记录日志
+    const totalScore = (expression_score || 0) + (knowledge_score || 0) + (adaptability_score || 0) + (professionalism_score || 0)
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'AI生成面试评语',
+      targetType: 'interview',
+      targetId: 0,
+      targetName: '面试评分',
+      details: {
+        expression_score: expression_score || 0,
+        knowledge_score: knowledge_score || 0,
+        adaptability_score: adaptability_score || 0,
+        professionalism_score: professionalism_score || 0,
+        total_score: totalScore
+      },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
 
     res.json({ comment })
   } catch (err) {

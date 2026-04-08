@@ -90,8 +90,11 @@
                 <div class="empty-title">暂无日志数据</div>
                 <div class="empty-desc">
                   系统会自动记录以下操作：<br>
-                  用户登录、添加/修改/删除用户、添加/修改/删除岗位、<br>
-                  投递审核、面试评分、修改简历评分
+                  <strong>用户管理：</strong>用户登录、添加/修改/删除用户、清空用户数据、修改密码<br>
+                  <strong>简历管理：</strong>上传/重新上传/删除简历、修改简历评分<br>
+                  <strong>岗位投递：</strong>投递岗位、撤回投递、投递审核通过/拒绝<br>
+                  <strong>面试管理：</strong>面试评分、分配面试教师、面试签到、AI生成面试参考/评语<br>
+                  <strong>系统配置：</strong>添加/修改/删除岗位、添加/删除面试地点、修改AI配置、修改欢迎语
                 </div>
                 <div class="empty-hint">执行上述操作后，日志将自动显示在这里</div>
               </div>

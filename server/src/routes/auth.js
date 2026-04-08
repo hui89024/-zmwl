@@ -4,6 +4,22 @@ import { db } from '../db.js'
 import { signToken, authenticate } from '../middleware/auth.js'
 import { logOperation } from './logs.js'
 
+// 辅助函数：记录操作日志
+async function recordLog(req, action, targetType, targetId, targetName, details = {}) {
+  await logOperation({
+    userId: req.user?.id,
+    username: req.user?.username || 'unknown',
+    role: req.user?.role || 'unknown',
+    action,
+    targetType,
+    targetId,
+    targetName,
+    details,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent']
+  })
+}
+
 const router = Router()
 
 router.post('/login', async (req, res, next) => {
@@ -61,6 +77,10 @@ router.post('/change-password', authenticate, async (req, res, next) => {
     if (!valid) return res.status(400).json({ code: 400, message: 'Old password incorrect' })
     const hash = await bcrypt.hash(newPassword, 10)
     await db.prepare('UPDATE users SET password_hash = $1, password_changed = 1 WHERE id = $2').run(hash, user.id)
+
+    // 记录日志
+    await recordLog(req, '修改密码', 'user', req.user.id, req.user.username, {})
+
     res.json({ message: 'Password updated' })
   } catch (err) { next(err) }
 })
@@ -74,6 +94,10 @@ router.post('/force-change-password', authenticate, async (req, res, next) => {
     }
     const hash = await bcrypt.hash(newPassword, 10)
     await db.prepare('UPDATE users SET password_hash = $1, password_changed = 1 WHERE id = $2').run(hash, req.user.id)
+
+    // 记录日志
+    await recordLog(req, '首次修改密码', 'user', req.user.id, req.user.username, {})
+
     res.json({ message: 'Password updated' })
   } catch (err) { next(err) }
 })

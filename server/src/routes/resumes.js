@@ -7,6 +7,7 @@ import { authenticate, requireRole } from '../middleware/auth.js'
 import { extractText } from '../utils/parser.js'
 import { evaluateResume, reEvaluateResume, generateResumeModification, generateSimpleComment } from '../utils/ai.js'
 import { uploadFile, deleteFile, generateObjectName, getPresignedUrl } from '../utils/storage.js'
+import { logOperation } from './logs.js'
 
 const tempDir = process.env.TEMP_DIR || './temp'
 fs.mkdirSync(tempDir, { recursive: true })
@@ -129,7 +130,7 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
 
     try {
       const parsedText = await extractText(tempPath)
-      const aiResult = await evaluateResume(parsedText)
+      let aiResult = await evaluateResume(parsedText)
 
       // 检查学生是否已有简历记录
       const existingResume = await db.prepare('SELECT * FROM resumes WHERE student_id = $1 AND status != $2 ORDER BY created_at DESC LIMIT 1').get(req.user.id, 'deleted')
@@ -159,7 +160,6 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
         await db.prepare("UPDATE resumes SET status = 'deleted' WHERE id = $1").run(existingResume.id)
 
         // 如果有历史评分，使用二次评分
-        let aiResult = aiResult
         if (existingResume.auto_score !== null && existingResume.auto_score !== undefined) {
           const previousDimensions = existingResume.ai_dimensions ? JSON.parse(existingResume.ai_dimensions) : null
           aiResult = await reEvaluateResume(parsedText, existingResume.auto_score, existingResume.ai_suggestion || '', previousDimensions)
@@ -186,6 +186,20 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
           aiResult.remainingIssues || null,
           aiResult.newIssues || null
         )
+
+        // 记录日志 - 重新上传简历
+        await logOperation({
+          userId: req.user.id,
+          username: req.user.username,
+          role: req.user.role,
+          action: '重新上传简历',
+          targetType: 'resume',
+          targetId: parseInt(result.lastInsertRowid),
+          targetName: req.file.originalname,
+          details: { file_name: req.file.originalname, score: aiResult.score, modification_type: modificationType },
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent']
+        })
 
         res.status(201).json({
           id: result.lastInsertRowid,
@@ -217,6 +231,20 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
           aiResult.reason || '',
           JSON.stringify(aiResult.dimensions || {})
         )
+
+        // 记录日志 - 上传简历
+        await logOperation({
+          userId: req.user.id,
+          username: req.user.username,
+          role: req.user.role,
+          action: '上传简历',
+          targetType: 'resume',
+          targetId: parseInt(result.lastInsertRowid),
+          targetName: req.file.originalname,
+          details: { file_name: req.file.originalname, score: aiResult.score },
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent']
+        })
 
         res.status(201).json({
           id: result.lastInsertRowid,
@@ -262,6 +290,21 @@ router.delete('/:id', authenticate, requireRole('student'), async (req, res, nex
     }
 
     await db.prepare("UPDATE resumes SET status = 'deleted' WHERE id = $1").run(req.params.id)
+
+    // 记录日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '删除简历',
+      targetType: 'resume',
+      targetId: parseInt(req.params.id),
+      targetName: decodeFileName(resume.file_name),
+      details: { file_name: decodeFileName(resume.file_name) },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
     res.json({ message: 'Deleted' })
   } catch (err) { next(err) }
 })
@@ -335,6 +378,39 @@ router.put('/:id/modification-type', authenticate, requireRole('teacher', 'admin
 
     await db.prepare('UPDATE resumes SET modification_type = $1 WHERE id = $2').run(modification_type || 'active', req.params.id)
     res.json({ message: '修改状态已更新' })
+  } catch (err) { next(err) }
+})
+
+// 撤销简历评价（教师/管理员使用）
+router.post('/:id/revoke-evaluation', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const resume = await db.prepare('SELECT * FROM resumes WHERE id = $1').get(req.params.id)
+    if (!resume) return res.status(404).json({ code: 404, message: '简历不存在' })
+
+    // 清空评价和修改意见，重置为未评价状态
+    await db.prepare(`
+      UPDATE resumes
+      SET ai_suggestion = '',
+          modification_type = 'active',
+          previous_suggestion = NULL
+      WHERE id = $1
+    `).run(req.params.id)
+
+    // 记录日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '撤销简历评价',
+      targetType: 'resume',
+      targetId: parseInt(req.params.id),
+      targetName: decodeFileName(resume.file_name),
+      details: { file_name: decodeFileName(resume.file_name) },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
+    res.json({ message: '评价已撤销' })
   } catch (err) { next(err) }
 })
 

@@ -2,8 +2,25 @@ import { Router } from 'express'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { db } from '../db.js'
 import { maskApiKey, testAIConnection } from '../utils/ai.js'
+import { logOperation } from './logs.js'
 
 const router = Router()
+
+// 辅助函数：记录操作日志
+async function recordLog(req, action, targetType, targetId, targetName, details = {}) {
+  await logOperation({
+    userId: req.user?.id,
+    username: req.user?.username || 'unknown',
+    role: req.user?.role || 'unknown',
+    action,
+    targetType,
+    targetId,
+    targetName,
+    details,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent']
+  })
+}
 
 // GET /api/admin/ai-config - 获取当前配置
 router.get('/ai-config', authenticate, requireRole('admin'), async (req, res) => {
@@ -47,6 +64,16 @@ router.post('/ai-config', authenticate, requireRole('admin'), async (req, res) =
     VALUES ($1, $2, $3, $4, $5, $6, 1) RETURNING id
   `).run(baseURL, apiKey, model, provider, temperature ?? 0.7, maxTokens ?? 2000)
 
+  // 记录日志
+  await recordLog(req, '修改AI配置', 'ai_config', parseInt(result.lastInsertRowid), 'AI配置', {
+    model,
+    provider,
+    baseURL,
+    apiKey: maskApiKey(apiKey),
+    temperature: temperature ?? 0.7,
+    maxTokens: maxTokens ?? 2000
+  })
+
   res.status(201).json({
     id: result.lastInsertRowid,
     baseURL,
@@ -77,12 +104,31 @@ router.post('/ai-config/test', authenticate, requireRole('admin'), async (req, r
       maxTokens
     })
 
+    // 记录日志
+    await recordLog(req, '测试AI连接', 'ai_config', 0, 'AI配置测试', {
+      model,
+      provider,
+      baseURL,
+      apiKey: maskApiKey(apiKey),
+      success: true
+    })
+
     res.json({
       success: true,
       model: result.model,
       message: '连接成功'
     })
   } catch (err) {
+    // 记录日志
+    await recordLog(req, '测试AI连接', 'ai_config', 0, 'AI配置测试', {
+      model,
+      provider,
+      baseURL,
+      apiKey: maskApiKey(apiKey),
+      success: false,
+      error: err.message
+    })
+
     res.json({
       success: false,
       message: '连接失败: ' + err.message

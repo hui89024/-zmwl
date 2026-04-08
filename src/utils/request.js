@@ -2,7 +2,7 @@ import axios from 'axios'
 import { showAlert } from './alertBus.js'
 
 const request = axios.create({
-  baseURL: '',
+  baseURL: import.meta.env.VITE_API_BASE_URL || '',
   timeout: 60000  // 增加超时到 60 秒，给 AI 评分留出足够时间
 })
 

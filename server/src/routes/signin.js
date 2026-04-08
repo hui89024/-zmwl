@@ -2,8 +2,25 @@ import express from 'express'
 import QRCode from 'qrcode'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
+import { logOperation } from './logs.js'
 
 const router = express.Router()
+
+// 辅助函数：记录操作日志
+async function recordLog(req, action, targetType, targetId, targetName, details = {}) {
+  await logOperation({
+    userId: req.user?.id,
+    username: req.user?.username || 'unknown',
+    role: req.user?.role || 'unknown',
+    action,
+    targetType,
+    targetId,
+    targetName,
+    details,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent']
+  })
+}
 
 // 获取服务器基础URL
 function getBaseUrl() {
@@ -84,6 +101,15 @@ router.post('/verify', authenticate, requireRole('student'), async (req, res, ne
         'UPDATE applications SET signed_in = 1, signed_in_at = NOW() WHERE id = $1'
       ).run(interview.id)
 
+      // 记录日志
+      await recordLog(req, '面试签到', 'application', parseInt(interview.id), `${interview.company} - ${interview.job_title}`, {
+        job_title: interview.job_title,
+        company: interview.company,
+        interview_time: interview.interview_time,
+        interview_location: interview.interview_location,
+        interviewer_name: interview.interviewer_name
+      })
+
       return res.json({
         success: true,
         message: '签到成功',
@@ -127,7 +153,7 @@ router.post('/verify', authenticate, requireRole('student'), async (req, res, ne
     // 如果只有一个面试，自动签到
     if (interviews.length === 1) {
       const interview = interviews[0]
-      
+
       if (interview.signed_in === 1) {
         return res.status(400).json({
           success: false,
@@ -139,6 +165,15 @@ router.post('/verify', authenticate, requireRole('student'), async (req, res, ne
       await db.prepare(
         'UPDATE applications SET signed_in = 1, signed_in_at = NOW() WHERE id = $1'
       ).run(interview.id)
+
+      // 记录日志
+      await recordLog(req, '面试签到', 'application', parseInt(interview.id), `${interview.company} - ${interview.job_title}`, {
+        job_title: interview.job_title,
+        company: interview.company,
+        interview_time: interview.interview_time,
+        interview_location: interview.interview_location,
+        interviewer_name: interview.interviewer_name
+      })
 
       return res.json({
         success: true,

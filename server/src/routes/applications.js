@@ -63,11 +63,28 @@ router.post('/', authenticate, requireRole('student'), async (req, res, next) =>
       return res.status(400).json({ code: 400, message: '该岗位投递已满，请投递其他岗位！' })
     }
 
+    // 获取岗位信息用于日志
+    const jobInfo = await db.prepare('SELECT title, company FROM jobs WHERE id = $1').get(job_id)
+
     // 插入记录
     const result = await db.prepare('INSERT INTO applications (student_id, job_id, resume_id, final_status) VALUES ($1, $2, $3, $4) RETURNING id').run(
       req.user.id, job_id, resume_id, '待审核'
     )
     const applicationId = result.lastInsertRowid
+
+    // 记录日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '投递岗位',
+      targetType: 'application',
+      targetId: parseInt(applicationId),
+      targetName: `${jobInfo?.company || ''} - ${jobInfo?.title || ''}`,
+      details: { job_id, resume_id, job_title: jobInfo?.title, company: jobInfo?.company },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
 
     // 立即返回成功响应
     res.status(201).json({ id: applicationId, status: '待审核', message: '投递成功，正在分析...' })
@@ -105,12 +122,27 @@ router.post('/', authenticate, requireRole('student'), async (req, res, next) =>
 
 router.post('/:id/withdraw', authenticate, requireRole('student'), async (req, res, next) => {
   try {
-    const appRecord = await db.prepare('SELECT * FROM applications WHERE id = $1 AND student_id = $2').get(req.params.id, req.user.id)
+    const appRecord = await db.prepare('SELECT a.*, j.title as job_title, j.company as job_company FROM applications a JOIN jobs j ON a.job_id = j.id WHERE a.id = $1 AND a.student_id = $2').get(req.params.id, req.user.id)
     if (!appRecord) return res.status(404).json({ code: 404, message: 'Not found' })
     if (!['待审核', '建议通过', '建议不通过'].includes(appRecord.final_status)) {
       return res.status(400).json({ code: 400, message: '当前状态不可撤销' })
     }
     await db.prepare("UPDATE applications SET final_status = '已撤回' WHERE id = $1").run(req.params.id)
+
+    // 记录日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '撤回投递',
+      targetType: 'application',
+      targetId: parseInt(req.params.id),
+      targetName: `${appRecord.job_company} - ${appRecord.job_title}`,
+      details: { application_id: req.params.id, job_title: appRecord.job_title, company: appRecord.job_company },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
     res.json({ message: 'Withdrawn' })
   } catch (err) { next(err) }
 })
