@@ -71,7 +71,7 @@
               <template v-if="r.ai_suggestion">
                 <button class="btn-link" @click="viewSuggestion(r)">查看意见</button>
               </template>
-              <span v-else class="text-muted">暂无</span>
+              <span v-else class="text-muted">-</span>
             </td>
             <td>
               <template v-if="r.ai_suggestion && r.ai_suggestion.includes('[需要修改]')">
