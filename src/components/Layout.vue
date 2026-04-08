@@ -5,23 +5,23 @@
       <div class="logo"><img src="/logo.png" alt="职面未来" /></div>
       <nav class="desktop-nav">
         <template v-if="role === 'student'">
-          <router-link to="/student/resume" class="nav-item">
+          <router-link v-if="canAccess('resume')" to="/student/resume" class="nav-item">
             <span class="nav-icon">📝</span>
             <span class="nav-text">简历管理</span>
           </router-link>
-          <router-link to="/student/jobs" class="nav-item">
+          <router-link v-if="canAccess('jobs')" to="/student/jobs" class="nav-item">
             <span class="nav-icon">💼</span>
             <span class="nav-text">岗位广场</span>
           </router-link>
-          <router-link to="/student/applications" class="nav-item">
+          <router-link v-if="canAccess('applications')" to="/student/applications" class="nav-item">
             <span class="nav-icon">📨</span>
             <span class="nav-text">我的投递</span>
           </router-link>
-          <router-link to="/student/interview" class="nav-item">
+          <router-link v-if="canAccess('interview')" to="/student/interview" class="nav-item">
             <span class="nav-icon">💬</span>
             <span class="nav-text">我的面试</span>
           </router-link>
-          <router-link to="/student/score" class="nav-item">
+          <router-link v-if="canAccess('score')" to="/student/score" class="nav-item">
             <span class="nav-icon">🏆</span>
             <span class="nav-text">成绩查询</span>
           </router-link>
@@ -100,6 +100,14 @@
           <router-link to="/admin/ai-config" class="nav-item">
             <span class="nav-icon">🤖</span>
             <span class="nav-text">AI配置</span>
+          </router-link>
+          <router-link to="/admin/page-permissions" class="nav-item">
+            <span class="nav-icon">🔐</span>
+            <span class="nav-text">页面权限</span>
+          </router-link>
+          <router-link to="/admin/ai-prompts" class="nav-item">
+            <span class="nav-icon">📝</span>
+            <span class="nav-text">提示词配置</span>
           </router-link>
           <router-link to="/admin/welcome-config" class="nav-item">
             <span class="nav-icon">✨</span>
@@ -273,6 +281,10 @@
                     <span class="nav-icon">🤖</span>
                     <span class="nav-text">AI配置</span>
                   </router-link>
+                  <router-link to="/admin/ai-prompts" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📝</span>
+                    <span class="nav-text">提示词配置</span>
+                  </router-link>
                   <router-link to="/admin/welcome-config" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">✨</span>
                     <span class="nav-text">欢迎语配置</span>
@@ -322,19 +334,19 @@
         <!-- 移动端底部导航栏 -->
     <nav class="mobile-bottom-nav mobile-only">
       <template v-if="role === 'student'">
-        <router-link to="/student/resume" class="bottom-nav-item">
+        <router-link v-if="canAccess('resume')" to="/student/resume" class="bottom-nav-item">
           <span class="nav-icon">📄</span>
           <span class="nav-label">简历管理</span>
         </router-link>
-        <router-link to="/student/jobs" class="bottom-nav-item">
+        <router-link v-if="canAccess('jobs')" to="/student/jobs" class="bottom-nav-item">
           <span class="nav-icon">🏢</span>
           <span class="nav-label">岗位广场</span>
         </router-link>
-        <router-link to="/student/applications" class="bottom-nav-item">
+        <router-link v-if="canAccess('applications')" to="/student/applications" class="bottom-nav-item">
           <span class="nav-icon">📮</span>
           <span class="nav-label">我的投递</span>
         </router-link>
-        <router-link to="/student/signin" class="bottom-nav-item">
+        <router-link v-if="canAccess('signin')" to="/student/signin" class="bottom-nav-item">
           <span class="nav-icon">📷</span>
           <span class="nav-label">扫码签到</span>
         </router-link>
@@ -458,6 +470,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '../utils/request.js'
+import { getAccessiblePages } from '../utils/page-permission.js'
 import WelcomeModal from './WelcomeModal.vue'
 
 const role = ref(localStorage.getItem('role'))
@@ -469,6 +482,16 @@ const welcomeMessage = ref('欢迎来到职面未来——就业模拟系统')
 const showHelp = ref(false)
 const showHelpOnWelcomeClose = ref(false)
 const showMobileMenu = ref(false)
+
+// 页面权限
+const accessiblePages = ref([])
+
+// 检查页面是否可访问
+function canAccess(pageKey) {
+  if (role.value !== 'student') return true
+  const page = accessiblePages.value.find(p => p.page_key === pageKey)
+  return page ? page.is_accessible : true
+}
 
 // PDF查看器状态
 const showPdfViewer = ref(false)
@@ -1151,6 +1174,11 @@ const helpTitle = computed(() => {
 onMounted(async () => {
   try {
     await loadUserInfo()
+    
+    // 获取学生端页面权限
+    if (role.value === 'student') {
+      accessiblePages.value = await getAccessiblePages()
+    }
     // 获取欢迎语配置
     const config = await request.get('/api/system/welcome-config')
     welcomeMessage.value = config.message
@@ -1206,7 +1234,7 @@ function logout() {
 /* ========== PC端侧边栏 ========== */
 .sidebar {
   width: 240px;
-  background: url('/dhl.png') center center / cover no-repeat;
+  background: url('/bjt.jpg') center center / cover no-repeat;
   border-right: 1px solid rgba(34, 211, 238, 0.3);
   display: flex;
   flex-direction: column;

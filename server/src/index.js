@@ -13,9 +13,11 @@ import applicationsRouter from './routes/applications.js'
 import interviewsRouter from './routes/interviews.js'
 import scoresRouter from './routes/scores.js'
 import aiConfigRouter from './routes/ai-config.js'
+import aiPromptsRouter from './routes/ai-prompts.js'
 import systemRouter from './routes/system.js'
 import logsRouter from './routes/logs.js'
 import signinRouter from './routes/signin.js'
+import pagePermissionsRouter from './routes/page-permissions.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -34,9 +36,11 @@ export function createApp() {
   application.use('/api/interviews', interviewsRouter)
   application.use('/api/scores', scoresRouter)
   application.use('/api/admin', aiConfigRouter)
+  application.use('/api/admin', aiPromptsRouter)
   application.use('/api/system', systemRouter)
   application.use('/api/logs', logsRouter)
   application.use('/api/signin', signinRouter)
+  application.use('/api', pagePermissionsRouter)
   application.use(errorHandler)
   return application
 }

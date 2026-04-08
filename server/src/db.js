@@ -452,6 +452,80 @@ async function runMigrations() {
       `)
       console.log('Migration: added signed_in_at to interviews')
     }
+
+    // 检查 ai_prompts 表是否存在
+    const checkAiPromptsTable = await client.query(`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_name = 'ai_prompts'
+    `)
+    if (checkAiPromptsTable.rows.length === 0) {
+      await client.query(`
+        CREATE TABLE ai_prompts (
+          id SERIAL PRIMARY KEY,
+          prompt_key VARCHAR(50) UNIQUE NOT NULL,
+          prompt_name VARCHAR(100) NOT NULL,
+          description TEXT,
+          system_prompt TEXT,
+          user_prompt TEXT NOT NULL,
+          variables JSONB DEFAULT '[]',
+          model_params JSONB DEFAULT '{}',
+          is_enabled BOOLEAN DEFAULT TRUE,
+          is_editable BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMP DEFAULT NOW(),
+          updated_at TIMESTAMP DEFAULT NOW()
+        )
+      `)
+
+      // 插入默认提示词
+      await client.query(`
+        INSERT INTO ai_prompts (prompt_key, prompt_name, description, system_prompt, user_prompt, variables, model_params) VALUES
+        ('resume_evaluate', '简历初评', '首次上传简历时的AI评分，从多个维度进行专业评估', '', '你是一位资深HR专家，负责评估学生求职简历。请根据以下简历内容，从多个维度进行专业评估。\n\n## 评估维度（总分100分）\n\n### 1. 基本信息与结构（15分）\n- 简历格式是否规范、清晰\n- 信息是否完整（姓名、联系方式、教育背景）\n- 整体结构是否合理\n\n### 2. 教育背景（15分）\n- 学校层次与专业相关性\n- GPA/排名/奖学金等亮点\n- 学术成就与岗位匹配度\n\n### 3. 实习/实践经验（25分）\n- 实习经历的质量和相关性\n- 工作内容的具体程度（是否量化成果）\n- 能力提升与岗位匹配度\n\n### 4. 技能与特长（20分）\n- 专业技能与岗位要求匹配度\n- 技能证书、语言能力等\n- 技能的广度和深度\n\n### 5. 项目/校园活动（15分）\n- 项目经历的含金量\n- 担任角色与贡献度\n- 成果与影响力\n\n### 6. 自我评价与潜力（10分）\n- 自我认知是否清晰\n- 职业规划是否明确\n- 发展潜力评估\n\n---\n\n## 简历内容：\n${resumeText}\n\n## 输出要求：\n请返回JSON格式：\n{\n  "score": 85,\n  "dimensions": {\n    "basic": 12,\n    "education": 13,\n    "experience": 22,\n    "skills": 16,\n    "projects": 12,\n    "potential": 10\n  },\n  "strengths": "优点1；优点2；优点3",\n  "weaknesses": "不足1；不足2；不足3",\n  "reason": "综合评价理由"\n}', '["resumeText"]', '{"max_tokens": 1024}'),
+        ('resume_re_evaluate', '简历复评', '修改后重新评分，与之前的评分进行对比分析', '', '你是一位资深HR专家，负责评估学生修改后的求职简历，并与之前的评分进行对比分析。\n\n## 上次评分概况\n- 上次总分：${previousScore}分\n- 上次评价：${previousReason}\n\n## 本次评估维度（总分100分）：\n\n### 1. 基本信息与结构（15分）\n- 简历格式是否规范、清晰\n- 信息是否完整\n- 整体结构是否合理\n\n### 2. 教育背景（15分）\n- 学校层次与专业相关性\n- GPA/排名/奖学金等亮点\n\n### 3. 实习/实践经验（25分）\n- 实习经历的质量和相关性\n- 工作内容的具体程度\n\n### 4. 技能与特长（20分）\n- 专业技能匹配度\n- 技能证书、语言能力\n\n### 5. 项目/校园活动（15分）\n- 项目经历的含金量\n- 担任角色与贡献度\n\n### 6. 自我评价与潜力（10分）\n- 自我认知是否清晰\n- 职业规划是否明确\n\n---\n\n## 本次简历内容：\n${resumeText}\n\n## 评分原则：\n1. 本次评分应基于本次简历的实际内容\n2. 如果简历内容确实有改进时，才应提高对应维度的分数\n3. 重点关注哪些方面确实改进了\n\n## 输出要求：\n请返回JSON格式：\n{\n  "score": 85,\n  "improved": true,\n  "improvement": "具体改进了什么",\n  "dimensions": {\n    "basic": 12,\n    "education": 13,\n    "experience": 22,\n    "skills": 16,\n    "projects": 12,\n    "potential": 10\n  },\n  "newStrengths": "本次新增的亮点",\n  "remainingIssues": "仍未改进的问题",\n  "newIssues": "本次新出现的问题",\n  "reason": "本次评分综合理由"\n}', '["resumeText", "previousScore", "previousReason"]', '{"max_tokens": 1024}'),
+        ('resume_modification', '生成修改意见', '告诉学生具体要如何修改简历', '', '你是一位HR专家，需要给学生的简历提出具体、可操作的修改意见。\n\n简历：\n${resumeText}\n\n## 要求：\n1. 直接给出修改意见，不要评价\n2. 意见要具体、可操作\n3. 最多3条最关键的修改建议\n4. 用大白话，通俗易懂\n5. 不要超过50字\n\n直接输出修改意见，不要多余解释。', '["resumeText"]', '{"max_tokens": 200}'),
+        ('resume_simple_comment', '生成简单评价', '简短的大白话评价', '', '你是一位HR专家，用简短的大白话评价这份简历。\n\n简历：\n${resumeText}\n\n## 要求：\n1. 不超过30个字\n2. 用最通俗易懂的大白话\n3. 可以是正面评价，也可以指出小问题\n4. 不要用专业术语\n\n直接输出一句话评价。', '["resumeText"]', '{"max_tokens": 100}'),
+        ('job_match', '岗位匹配评估', '评估简历与岗位的匹配程度', '', '你是一位资深 HR，请根据以下简历和岗位信息评估匹配度。\n\n简历：\n${resumeText}\n\n岗位：${jobTitle}\n要求：${jobRequirements}\n\n请评估简历与岗位的匹配程度，并给出是否建议通过。\n请以 JSON 格式返回：\n{\n  "match_score": 85,\n  "suggestion": "简历与岗位要求高度匹配，建议通过",\n  "pass_recommendation": true\n}', '["resumeText", "jobTitle", "jobRequirements"]', '{"max_tokens": 256}'),
+        ('interview_reference', '面试参考生成', '为面试官生成面试问题和参考要点', '', '你是一位面试官。请根据以下简历和岗位信息，生成面试参考：\n\n简历：\n${resumeText}\n\n岗位：${jobTitle}\n要求：${jobRequirements}\n\n请提供：\n1）推荐提问方向\n2）评价参考要点', '["resumeText", "jobTitle", "jobRequirements"]', '{"max_tokens": 600}'),
+        ('interview_comment', '面试评语生成', '基于面试评分生成专业评语', '', '你是一位资深面试官。请根据以下面试打分，生成一段专业、简洁的面试评语。\n\n面试得分：\n- 表达能力（满分20）：${expressionScore}分\n- 专业知识（满分30）：${knowledgeScore}分\n- 应变能力（满分30）：${adaptabilityScore}分\n- 职业素养（满分20）：${professionalismScore}分\n\n要求：\n1. 字数控制在50-100字之间\n2. 不要包含具体分数\n3. 语言客观专业，突出优点和不足\n\n请直接给出评语。', '["expressionScore", "knowledgeScore", "adaptabilityScore", "professionalismScore"]', '{"max_tokens": 300}'),
+        ('final_feedback', '最终反馈生成', '生成学生的综合评价和改进建议', '', '你是一位职业导师。请根据学生的整体表现生成综合评价。\n\n- 简历得分：${resumeScore}分\n- 面试得分：${interviewScore}分\n- 投递岗位：${jobTitles}\n\n请生成一段综合评价和改进建议，帮助学生了解自己的优势和不足。', '["resumeScore", "interviewScore", "jobTitles"]', '{"max_tokens": 600}')
+      `)
+
+      console.log('Migration: created ai_prompts table with default prompts')
+    }
+
+    // 检查 page_permissions 表是否存在
+    const checkPagePermissionsTable = await client.query(`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_name = 'page_permissions'
+    `)
+    if (checkPagePermissionsTable.rows.length === 0) {
+      await client.query(`
+        CREATE TABLE page_permissions (
+          id SERIAL PRIMARY KEY,
+          page_key VARCHAR(50) UNIQUE NOT NULL,
+          page_name VARCHAR(100) NOT NULL,
+          description TEXT,
+          is_enabled BOOLEAN DEFAULT TRUE,
+          start_time TIMESTAMP,
+          end_time TIMESTAMP,
+          allow_roles JSONB DEFAULT '["student"]',
+          created_at TIMESTAMP DEFAULT NOW(),
+          updated_at TIMESTAMP DEFAULT NOW()
+        )
+      `)
+
+      // 插入默认页面权限配置
+      await client.query(`
+        INSERT INTO page_permissions (page_key, page_name, description, is_enabled, start_time, end_time, allow_roles) VALUES
+        ('resume', '简历管理', '学生上传、查看和修改简历', TRUE, NULL, NULL, '["student"]'),
+        ('jobs', '岗位浏览', '浏览和投递招聘岗位', TRUE, NULL, NULL, '["student"]'),
+        ('applications', '我的投递', '查看已投递的岗位记录', TRUE, NULL, NULL, '["student"]'),
+        ('interview', '面试安排', '查看面试安排和面试信息', TRUE, NULL, NULL, '["student"]'),
+        ('signin', '签到功能', '面试签到功能', TRUE, NULL, NULL, '["student"]'),
+        ('score', '成绩查询', '查询简历评分和面试评分', TRUE, NULL, NULL, '["student"]')
+      `)
+
+      console.log('Migration: created page_permissions table with default permissions')
+    }
   } catch (err) {
     console.error('Migration error:', err.message)
   } finally {
