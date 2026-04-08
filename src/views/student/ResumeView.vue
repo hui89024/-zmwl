@@ -36,7 +36,7 @@
         <span v-if="uploading">上传中...</span>
         <span v-else>确认上传</span>
       </button>
-      <div class="upload-note">最终评分以模拟面试以后为准</div>
+      <div class="upload-note">上传后等待教师评分</div>
     </div>
 
     <!-- 上传中弹窗 -->
@@ -61,12 +61,16 @@
     </Teleport>
     <div class="card table-responsive resume-list" v-if="list.length">
       <table class="data-table">
-        <thead><tr><th>文件名</th><th>AI评分</th><th>最终评分</th><th>老师意见</th><th>操作</th></tr></thead>
+        <thead><tr><th>文件名</th><th>简历评分</th><th>老师意见</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="r in list" :key="r.id">
             <td>{{ decodeFileName(r.file_name) }}</td>
-            <td><span class="score">{{ r.auto_score ? Number(r.auto_score).toFixed(2) : '-' }}</span></td>
-            <td><span class="score">{{ r.adjusted_score ? Number(r.adjusted_score).toFixed(2) : '-' }}</span></td>
+            <td>
+              <span v-if="r.adjusted_score !== null && r.adjusted_score !== undefined" class="score">
+                {{ Number(r.adjusted_score).toFixed(2) }}
+              </span>
+              <span v-else class="text-muted">待评分</span>
+            </td>
             <td>
               <template v-if="hasValidSuggestion(r.ai_suggestion)">
                 <button class="btn-link" @click="viewSuggestion(r)">查看意见</button>

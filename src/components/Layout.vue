@@ -277,6 +277,10 @@
                     <span class="nav-text">操作日志</span>
                   </router-link>
                   <div class="mobile-nav-section">系统配置</div>
+                  <router-link to="/admin/page-permissions" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">🔐</span>
+                    <span class="nav-text">页面权限</span>
+                  </router-link>
                   <router-link to="/admin/ai-config" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">🤖</span>
                     <span class="nav-text">AI配置</span>

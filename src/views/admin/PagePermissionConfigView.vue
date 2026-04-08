@@ -568,13 +568,122 @@ input:checked + .slider:before {
 
 /* 响应式 */
 @media (max-width: 640px) {
+  .page-permission-config {
+    padding: 0 0.5rem;
+  }
+
+  .page-title {
+    font-size: 1.25rem;
+  }
+
+  .page-desc {
+    font-size: 0.85rem;
+  }
+
+  .permission-card {
+    padding: 1rem;
+  }
+
   .form-row {
     grid-template-columns: 1fr;
   }
 
   .permission-header {
     flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .permission-info {
+    flex-direction: column;
+    align-items: flex-start;
     gap: 0.5rem;
+  }
+
+  .permission-info h3 {
+    font-size: 1rem;
+  }
+
+  .page-key {
+    font-size: 0.75rem;
+  }
+
+  .permission-status {
+    align-self: flex-start;
+  }
+
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+  }
+
+  .description {
+    font-size: 0.85rem;
+  }
+
+  .time-info {
+    padding: 0.5rem;
+  }
+
+  .time-item {
+    font-size: 0.8rem;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .permission-actions {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+  }
+
+  .modal-content {
+    width: 95%;
+    max-height: 85vh;
+  }
+
+  .modal-header {
+    padding: 0.75rem 1rem;
+  }
+
+  .modal-header h3 {
+    font-size: 1rem;
+  }
+
+  .modal-body {
+    padding: 1rem;
+  }
+
+  .modal-footer {
+    padding: 0.75rem 1rem;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .modal-footer button {
+    width: 100%;
+  }
+
+  .form-group {
+    margin-bottom: 1rem;
+  }
+
+  .time-config {
+    padding: 0.75rem;
+  }
+
+  .time-config h4 {
+    font-size: 0.9rem;
+  }
+
+  .hint {
+    font-size: 0.75rem;
+  }
+
+  .time-help {
+    padding: 0.5rem;
+  }
+
+  .time-help p {
+    font-size: 0.85rem;
   }
 }
 </style>

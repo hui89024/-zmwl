@@ -5,7 +5,7 @@ import fs from 'fs'
 import { db } from '../db.js'
 import { authenticate, requireRole } from '../middleware/auth.js'
 import { extractText } from '../utils/parser.js'
-import { evaluateResume, reEvaluateResume, generateResumeModification, generateSimpleComment } from '../utils/ai.js'
+import { generateResumeModification, generateSimpleComment } from '../utils/ai.js'
 import { uploadFile, deleteFile, generateObjectName, getPresignedUrl } from '../utils/storage.js'
 import { logOperation } from './logs.js'
 
@@ -56,39 +56,41 @@ router.get('/', authenticate, requireRole('student'), async (req, res, next) => 
   } catch (err) { next(err) }
 })
 
-// 获取所有学生的简历列表（教师/管理员查看）
+// 获取所有学生的简历列表（教师/管理员查看）- 每个学生只显示最新简历，包含未上传的学生
 router.get('/all', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
   try {
     const rows = await db.prepare(`
-      SELECT 
+      SELECT
+        u.id as student_id,
+        u.username,
+        u.real_name,
         r.id as resume_id,
         r.file_name,
-        r.auto_score,
         r.adjusted_score,
         r.ai_suggestion,
         r.modification_type,
         r.previous_suggestion,
-        r.ai_dimensions,
-        r.previous_score,
-        r.improvement,
-        r.new_strengths,
-        r.remaining_issues,
-        r.new_issues,
-        r.created_at,
-        u.id as student_id,
-        u.username,
+        r.created_at as resume_created_at
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT * FROM resumes
+        WHERE student_id = u.id AND status != 'deleted'
+        ORDER BY created_at DESC
+        LIMIT 1
+      ) r ON true
+      WHERE u.role = 'student'
+      ORDER BY
+        CASE WHEN r.id IS NOT NULL THEN 0 ELSE 1 END,
+        r.adjusted_score DESC NULLS LAST,
         u.real_name
-      FROM resumes r
-      JOIN users u ON r.student_id = u.id
-      WHERE r.status != 'deleted'
-      ORDER BY r.created_at DESC
     `).all()
 
-    // 解码文件名
+    // 解码文件名并添加辅助字段
     const decodedRows = rows.map(row => ({
       ...row,
-      file_name: decodeFileName(row.file_name),
-      ai_dimensions: typeof row.ai_dimensions === 'string' ? JSON.parse(row.ai_dimensions) : row.ai_dimensions
+      file_name: row.file_name ? decodeFileName(row.file_name) : null,
+      has_resume: row.resume_id !== null,
+      is_uploaded: row.resume_id !== null
     }))
     res.json(decodedRows)
   } catch (err) { next(err) }
@@ -130,7 +132,7 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
 
     try {
       const parsedText = await extractText(tempPath)
-      let aiResult = await evaluateResume(parsedText)
+      // AI自动评分已移除，等待教师手动评分
 
       // 检查学生是否已有简历记录
       const existingResume = await db.prepare('SELECT * FROM resumes WHERE student_id = $1 AND status != $2 ORDER BY created_at DESC LIMIT 1').get(req.user.id, 'deleted')
@@ -159,32 +161,20 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
         // 标记旧记录为已删除
         await db.prepare("UPDATE resumes SET status = 'deleted' WHERE id = $1").run(existingResume.id)
 
-        // 如果有历史评分，使用二次评分
-        if (existingResume.auto_score !== null && existingResume.auto_score !== undefined) {
-          const previousDimensions = existingResume.ai_dimensions ? JSON.parse(existingResume.ai_dimensions) : null
-          aiResult = await reEvaluateResume(parsedText, existingResume.auto_score, existingResume.ai_suggestion || '', previousDimensions)
-        }
-
-        // 创建新记录，清空老师评价，保留修改类型标识
+        // 创建新记录，清空老师评价和评分，保留修改类型标识
         const result = await db.prepare(
-          'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion, modification_type, previous_suggestion, ai_dimensions, previous_score, improvement, new_strengths, remaining_issues, new_issues) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id'
+          'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion, modification_type, previous_suggestion) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id'
         ).run(
           req.user.id,
           uploadResult.url,
           objectName,
           encodeURIComponent(req.file.originalname),
-          parsedText,
-          aiResult.score,
-          aiResult.score,
-          '', // 清空老师意见 - AI评估失败消息不应保存到这里
+          parsedText || '', // 确保不为null
+          null, // auto_score 设为 null，等待教师评分
+          null, // adjusted_score 设为 null
+          '', // 清空老师意见
           modificationType,
-          previousSuggestion,
-          JSON.stringify(aiResult.dimensions || {}),
-          existingResume.auto_score || null, // 保存上次评分用于对比
-          aiResult.improvement || null,
-          aiResult.newStrengths || null,
-          aiResult.remainingIssues || null,
-          aiResult.newIssues || null
+          previousSuggestion || '' // 确保不为null
         )
 
         // 记录日志 - 重新上传简历
@@ -196,41 +186,31 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
           targetType: 'resume',
           targetId: parseInt(result.lastInsertRowid),
           targetName: req.file.originalname,
-          details: { file_name: req.file.originalname, score: aiResult.score, modification_type: modificationType },
+          details: { file_name: req.file.originalname, modification_type: modificationType },
           ipAddress: req.ip,
           userAgent: req.headers['user-agent']
         })
 
         res.status(201).json({
           id: result.lastInsertRowid,
-          auto_score: aiResult.score,
-          reason: aiResult.reason,
-          dimensions: aiResult.dimensions || {},
-          improved: aiResult.improved,
-          improvement: aiResult.improvement,
-          new_strengths: aiResult.newStrengths,
-          remaining_issues: aiResult.remainingIssues,
-          new_issues: aiResult.newIssues,
           file_name: req.file.originalname,
           modification_type: modificationType,
-          previous_suggestion: previousSuggestion,
-          previous_score: existingResume.auto_score
+          previous_suggestion: previousSuggestion
         })
       } else {
         // 新建模式（学生第一次上传）
-        // 注意：ai_suggestion 字段只存储教师评价，不存储AI评估结果或错误消息
+        // ai_suggestion 字段只存储教师评价
         const result = await db.prepare(
-          'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion, ai_dimensions) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id'
+          'INSERT INTO resumes (student_id, file_path, object_name, file_name, parsed_text, auto_score, adjusted_score, ai_suggestion) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id'
         ).run(
           req.user.id,
           uploadResult.url,
           objectName,
           encodeURIComponent(req.file.originalname),
           parsedText,
-          aiResult.score,
-          aiResult.score,
-          '', // ai_suggestion 只存储教师评价，不存储AI评估结果
-          JSON.stringify(aiResult.dimensions || {})
+          null, // auto_score 设为 null，等待教师评分
+          null, // adjusted_score 设为 null
+          '' // ai_suggestion 只存储教师评价
         )
 
         // 记录日志 - 上传简历
@@ -242,16 +222,13 @@ router.post('/', authenticate, requireRole('student'), upload.single('file'), as
           targetType: 'resume',
           targetId: parseInt(result.lastInsertRowid),
           targetName: req.file.originalname,
-          details: { file_name: req.file.originalname, score: aiResult.score },
+          details: { file_name: req.file.originalname },
           ipAddress: req.ip,
           userAgent: req.headers['user-agent']
         })
 
         res.status(201).json({
           id: result.lastInsertRowid,
-          auto_score: aiResult.score,
-          reason: aiResult.reason,
-          dimensions: aiResult.dimensions || {},
           file_name: req.file.originalname
         })
       }

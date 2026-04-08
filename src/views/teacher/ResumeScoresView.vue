@@ -11,6 +11,26 @@
       </div>
     </div>
 
+    <!-- 统计卡片 -->
+    <div class="stats-cards">
+      <div class="stat-card">
+        <div class="stat-value">{{ stats.total }}</div>
+        <div class="stat-label">学生总数</div>
+      </div>
+      <div class="stat-card stat-success">
+        <div class="stat-value">{{ stats.uploaded }}</div>
+        <div class="stat-label">已上传</div>
+      </div>
+      <div class="stat-card stat-warning">
+        <div class="stat-value">{{ stats.pending }}</div>
+        <div class="stat-label">待评分</div>
+      </div>
+      <div class="stat-card stat-danger">
+        <div class="stat-value">{{ stats.notUploaded }}</div>
+        <div class="stat-label">未上传</div>
+      </div>
+    </div>
+
     <!-- 筛选栏 -->
     <div class="card filter-bar">
       <div class="filter-item">
@@ -18,10 +38,18 @@
         <input class="input" v-model="filterName" placeholder="搜索姓名" @input="handleFilterChange" />
       </div>
       <div class="filter-item">
+        <label>状态</label>
+        <select class="input" v-model="filterStatus" @change="handleFilterChange">
+          <option value="all">全部学生</option>
+          <option value="uploaded">已上传</option>
+          <option value="not_uploaded">未上传</option>
+          <option value="pending">待评分</option>
+        </select>
+      </div>
+      <div class="filter-item">
         <label>排序</label>
         <select class="input" v-model="sortKey" @change="handleSortChange">
           <option value="adjusted_score">按最终得分</option>
-          <option value="auto_score">按AI评分</option>
           <option value="real_name">按姓名</option>
           <option value="created_at">按上传时间</option>
         </select>
@@ -43,68 +71,76 @@
             <th class="rank-col">排名</th>
             <th>姓名</th>
             <th>查看简历</th>
-            <th>AI评分</th>
-            <th>最终得分</th>
+            <th>简历评分</th>
             <th>修改状态</th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(r, index) in paginatedData" :key="r.resume_id">
+          <tr v-for="(r, index) in paginatedData" :key="r.student_id" :class="{ 'not-uploaded': !r.has_resume }">
             <td class="rank-col">
-              <span class="rank-badge" :class="getRankClass((currentPage - 1) * pageSize + index + 1)">
-                {{ (currentPage - 1) * pageSize + index + 1 }}
+              <span v-if="r.has_resume" class="rank-badge" :class="getRankClass(getResumeRank(r))">
+                {{ getResumeRank(r) }}
               </span>
+              <span v-else class="text-muted">-</span>
             </td>
             <td>{{ r.real_name || '-' }}</td>
             <td>
-              <a href="javascript:void(0)" class="link" @click="viewResume(r)">查看简历</a>
-            </td>
-            <td>
-              <span class="score-badge" :class="getScoreClass(r.auto_score)">
-                {{ formatScore(r.auto_score) }}
-              </span>
+              <a v-if="r.has_resume" href="javascript:void(0)" class="link" @click="viewResume(r)">查看简历</a>
+              <span v-else class="text-muted">-</span>
             </td>
             <td>
               <div class="editable-cell">
-                <template v-if="editingId === r.resume_id">
-                  <input
-                    type="number"
-                    v-model.number="editScore"
-                    class="edit-input"
-                    min="0"
-                    max="100"
-                    @blur="saveScore(r)"
-                    @keyup.enter="saveScore(r)"
-                    @keyup.esc="cancelEdit"
-                    ref="editInputRef"
-                  />
+                <template v-if="r.has_resume">
+                  <template v-if="editingId === r.resume_id">
+                    <input
+                      type="number"
+                      v-model.number="editScore"
+                      class="edit-input"
+                      min="0"
+                      max="100"
+                      @blur="saveScore(r)"
+                      @keyup.enter="saveScore(r)"
+                      @keyup.esc="cancelEdit"
+                      ref="editInputRef"
+                    />
+                  </template>
+                  <template v-else>
+                    <span v-if="r.adjusted_score !== null && r.adjusted_score !== undefined" class="final-score" :class="getScoreClass(r.adjusted_score)">
+                      {{ formatScore(r.adjusted_score) }}
+                    </span>
+                    <span v-else class="text-muted">待评分</span>
+                    <button class="btn-edit" @click="startEdit(r)">
+                      {{ r.adjusted_score !== null && r.adjusted_score !== undefined ? '修改' : '评分' }}
+                    </button>
+                  </template>
                 </template>
-                <template v-else>
-                  <span class="final-score" :class="getScoreClass(r.adjusted_score)">
-                    {{ formatScore(r.adjusted_score) }}
-                  </span>
-                  <button class="btn-edit" @click="startEdit(r)">修改</button>
-                </template>
+                <span v-else class="status-badge status-not-uploaded">未上传</span>
               </div>
             </td>
             <td>
               <!-- 修改状态标识 -->
-              <span v-if="r.modification_type === 'student_modified'" class="modification-badge modification-student" title="学生主动修改，需重新评价">
-                主动修改
-              </span>
-              <span v-else-if="r.modification_type === 'suggestion_modified'" class="modification-badge modification-suggestion" @click="showPreviousSuggestion(r)" title="点击查看原修改意见">
-                修改意见修改
-              </span>
+              <template v-if="r.has_resume">
+                <span v-if="r.modification_type === 'student_modified'" class="modification-badge modification-student" title="学生主动修改，需重新评价">
+                  主动修改
+                </span>
+                <span v-else-if="r.modification_type === 'suggestion_modified'" class="modification-badge modification-suggestion" @click="showPreviousSuggestion(r)" title="点击查看原修改意见">
+                  修改意见修改
+                </span>
+                <span v-else class="text-muted">-</span>
+              </template>
               <span v-else class="text-muted">-</span>
             </td>
             <td>
-              <button class="btn-primary btn-sm" :class="{ 'btn-evaluated': hasValidSuggestion(r.ai_suggestion) && r.modification_type === 'active' }" @click="openEvaluateModal(r)">
-                {{ getEvaluateButtonText(r) }}
-              </button>
-              <button v-if="hasValidSuggestion(r.ai_suggestion)" class="btn-danger btn-sm" @click="revokeEvaluation(r)">
-                撤销评价
-              </button>
+              <template v-if="r.has_resume">
+                <button class="btn-primary btn-sm" :class="{ 'btn-evaluated': hasValidSuggestion(r.ai_suggestion) && r.modification_type === 'active' }" @click="openEvaluateModal(r)">
+                  {{ getEvaluateButtonText(r) }}
+                </button>
+                <button v-if="hasValidSuggestion(r.ai_suggestion)" class="btn-danger btn-sm" @click="revokeEvaluation(r)">
+                  撤销评价
+                </button>
+              </template>
+              <span v-else class="text-muted">-</span>
             </td>
           </tr>
           <tr v-if="filteredData.length === 0">
@@ -148,13 +184,7 @@
 
           <div class="score-info-row">
             <div class="score-item">
-              <label>AI评分：</label>
-              <span class="score-badge" :class="getScoreClass(currentResume?.auto_score)">
-                {{ formatScore(currentResume?.auto_score) }}
-              </span>
-            </div>
-            <div class="score-item">
-              <label>最终得分：</label>
+              <label>简历评分：</label>
               <input
                 type="number"
                 v-model.number="modalScore"
@@ -162,7 +192,6 @@
                 min="0"
                 max="100"
               />
-              <span class="score-hint-inline">(修改最终成绩)</span>
             </div>
             <div class="score-item">
               <button class="btn-outline" @click="openResumeFromModal">
@@ -283,6 +312,7 @@ const data = ref([])
 
 // 筛选条件
 const filterName = ref('')
+const filterStatus = ref('all') // all, uploaded, not_uploaded, pending
 const sortKey = ref('adjusted_score')
 const sortOrder = ref('desc')
 
@@ -360,15 +390,50 @@ function closePreviousSuggestionModal() {
 }
 
 // 筛选后的数据（已排序）
+// 统计
+const stats = computed(() => {
+  const total = data.value.length
+  const uploaded = data.value.filter(r => r.has_resume).length
+  const notUploaded = total - uploaded
+  const pending = data.value.filter(r => r.has_resume && (r.adjusted_score === null || r.adjusted_score === undefined)).length
+  return { total, uploaded, notUploaded, pending }
+})
+
+// 获取有简历的学生列表（用于排名计算）
+const studentsWithResume = computed(() => {
+  return data.value.filter(r => r.has_resume).sort((a, b) => {
+    // 按分数降序排序
+    const scoreA = a.adjusted_score ?? -1
+    const scoreB = b.adjusted_score ?? -1
+    return scoreB - scoreA
+  })
+})
+
+// 获取学生在有简历学生中的排名
+function getResumeRank(student) {
+  if (!student.has_resume) return 0
+  const index = studentsWithResume.value.findIndex(r => r.student_id === student.student_id)
+  return index >= 0 ? index + 1 : 0
+}
+
 const filteredData = computed(() => {
   let result = data.value
 
-  // 筛选
+  // 按姓名筛选
   if (filterName.value) {
     result = result.filter(r => {
       const name = ((r.real_name || '') + (r.username || '')).toLowerCase()
       return name.includes(filterName.value.toLowerCase())
     })
+  }
+
+  // 按状态筛选
+  if (filterStatus.value === 'uploaded') {
+    result = result.filter(r => r.has_resume)
+  } else if (filterStatus.value === 'not_uploaded') {
+    result = result.filter(r => !r.has_resume)
+  } else if (filterStatus.value === 'pending') {
+    result = result.filter(r => r.has_resume && (r.adjusted_score === null || r.adjusted_score === undefined))
   }
 
   // 排序
@@ -529,7 +594,16 @@ function closeModal() {
 
 // AI生成评价
 async function generateAISuggestion(type) {
-  if (!currentResume.value) return
+  if (!currentResume.value) {
+    await proxy.$alert('请先选择简历')
+    return
+  }
+
+  // 检查是否有简历ID
+  if (!currentResume.value.resume_id) {
+    await proxy.$alert('该学生未上传简历，无法生成评价')
+    return
+  }
 
   aiType.value = type
   aiLoading.value = true
@@ -549,6 +623,7 @@ async function generateAISuggestion(type) {
 
     await proxy.$alert('AI生成成功！')
   } catch (error) {
+    console.error('AI生成失败:', error)
     await proxy.$alert('AI生成失败：' + (error.message || '未知错误'))
   } finally {
     aiLoading.value = false
@@ -621,15 +696,15 @@ async function revokeEvaluation(resume) {
 
 // 导出数据
 function exportToExcel() {
-  const headers = ['排名', '姓名', '用户名', 'AI评分', '最终得分', '老师意见', '上传日期']
-  const rows = filteredData.value.map((r, index) => [
-    index + 1,
+  const headers = ['排名', '姓名', '用户名', '状态', '简历评分', '老师意见', '上传日期']
+  const rows = filteredData.value.map((r) => [
+    r.has_resume ? getResumeRank(r) : '-',
     r.real_name || '-',
     r.username || '-',
-    formatScore(r.auto_score),
-    formatScore(r.adjusted_score),
+    r.has_resume ? '已上传' : '未上传',
+    r.has_resume ? (r.adjusted_score !== null && r.adjusted_score !== undefined ? formatScore(r.adjusted_score) : '待评分') : '-',
     r.ai_suggestion || '-',
-    formatDate(r.created_at)
+    r.resume_created_at ? formatDate(r.resume_created_at) : '-'
   ])
 
   const csvContent = [
@@ -669,6 +744,7 @@ function handlePageSizeChange() {
 
 function resetFilter() {
   filterName.value = ''
+  filterStatus.value = 'all'
   sortKey.value = 'adjusted_score'
   sortOrder.value = 'desc'
   currentPage.value = 1
@@ -1239,6 +1315,78 @@ onMounted(() => {
   font-size: 14px;
 }
 
+/* 统计卡片 */
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+  transition: transform 0.2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+
+.stat-card.stat-success {
+  background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
+  box-shadow: 0 4px 15px rgba(82, 196, 26, 0.3);
+}
+
+.stat-card.stat-warning {
+  background: linear-gradient(135deg, #faad14 0%, #d48806 100%);
+  box-shadow: 0 4px 15px rgba(250, 173, 20, 0.3);
+}
+
+.stat-card.stat-danger {
+  background: linear-gradient(135deg, #ff4d4f 0%, #cf1322 100%);
+  box-shadow: 0 4px 15px rgba(255, 77, 79, 0.3);
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+/* 状态徽章 */
+.status-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.status-not-uploaded {
+  background: #ffeff0;
+  color: #cf1322;
+  border: 1px solid #ffa39e;
+}
+
+/* 未上传行样式 */
+tr.not-uploaded {
+  background: #fafafa;
+}
+
+tr.not-uploaded:hover {
+  background: #f5f5f5;
+}
+
 /* 弹窗动画 */
 .modal-enter-active,
 .modal-leave-active {
@@ -1251,6 +1399,29 @@ onMounted(() => {
 }
 
 /* 移动端适配 */
+@media (max-width: 768px) {
+  .stats-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .pdf-modal-container {
+    width: 98%;
+    max-height: 90vh;
+  }
+
+  .pdf-modal-header {
+    padding: 12px 16px;
+  }
+
+  .pdf-modal-body {
+    min-height: 50vh;
+  }
+
+  .score-info-row {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
 @media (max-width: 768px) {
   .pdf-modal-container {
     width: 98%;

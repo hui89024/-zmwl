@@ -187,225 +187,49 @@ function getDefaultPrompts() {
   return {
     resume_evaluate: {
       system_prompt: '',
-      user_prompt: `你是一位资深HR专家，负责评估学生求职简历。请根据以下简历内容，从多个维度进行专业评估。
-
-## 评估维度（总分100分）
-
-### 1. 基本信息与结构（15分）
-- 简历格式是否规范、清晰
-- 信息是否完整（姓名、联系方式、教育背景）
-- 整体结构是否合理
-
-### 2. 教育背景（15分）
-- 学校层次与专业相关性
-- GPA/排名/奖学金等亮点
-- 学术成就与岗位匹配度
-
-### 3. 实习/实践经验（25分）
-- 实习经历的质量和相关性
-- 工作内容的具体程度（是否量化成果）
-- 能力提升与岗位匹配度
-
-### 4. 技能与特长（20分）
-- 专业技能与岗位要求匹配度
-- 技能证书、语言能力等
-- 技能的广度和深度
-
-### 5. 项目/校园活动（15分）
-- 项目经历的含金量
-- 担任角色与贡献度
-- 成果与影响力
-
-### 6. 自我评价与潜力（10分）
-- 自我认知是否清晰
-- 职业规划是否明确
-- 发展潜力评估
-
----
-
-## 简历内容：
-${resumeText}
-
-## 输出要求：
-请返回JSON格式：
-{
-  "score": 85,
-  "dimensions": {
-    "basic": 12,
-    "education": 13,
-    "experience": 22,
-    "skills": 16,
-    "projects": 12,
-    "potential": 10
-  },
-  "strengths": "优点1；优点2；优点3",
-  "weaknesses": "不足1；不足2；不足3",
-  "reason": "综合评价理由"
-}`,
+      user_prompt: '你是一位资深HR专家，负责评估学生求职简历。请根据以下简历内容，从多个维度进行专业评估。\n\n## 评估维度（总分100分）\n\n### 1. 基本信息与结构（15分）\n- 简历格式是否规范、清晰\n- 信息是否完整（姓名、联系方式、教育背景）\n- 整体结构是否合理\n\n### 2. 教育背景（15分）\n- 学校层次与专业相关性\n- GPA/排名/奖学金等亮点\n- 学术成就与岗位匹配度\n\n### 3. 实习/实践经验（25分）\n- 实习经历的质量和相关性\n- 工作内容的具体程度（是否量化成果）\n- 能力提升与岗位匹配度\n\n### 4. 技能与特长（20分）\n- 专业技能与岗位要求匹配度\n- 技能证书、语言能力等\n- 技能的广度和深度\n\n### 5. 项目/校园活动（15分）\n- 项目经历的含金量\n- 担任角色与贡献度\n- 成果与影响力\n\n### 6. 自我评价与潜力（10分）\n- 自我认知是否清晰\n- 职业规划是否明确\n- 发展潜力评估\n\n---\n\n## 简历内容：\n${resumeText}\n\n## 输出要求：\n请返回JSON格式：\n{\n  "score": 85,\n  "dimensions": {\n    "basic": 12,\n    "education": 13,\n    "experience": 22,\n    "skills": 16,\n    "projects": 12,\n    "potential": 10\n  },\n  "strengths": "优点1；优点2；优点3",\n  "weaknesses": "不足1；不足2；不足3",\n  "reason": "综合评价理由"\n}',
       variables: ['resumeText'],
       model_params: { max_tokens: 1024 }
     },
     resume_re_evaluate: {
       system_prompt: '',
-      user_prompt: `你是一位资深HR专家，负责评估学生修改后的求职简历，并与之前的评分进行对比分析。
-
-## 上次评分概况
-- 上次总分：${previousScore}分
-- 上次评价：${previousReason}
-
-## 本次评估维度（总分100分）：
-
-### 1. 基本信息与结构（15分）
-- 简历格式是否规范、清晰
-- 信息是否完整
-- 整体结构是否合理
-
-### 2. 教育背景（15分）
-- 学校层次与专业相关性
-
-### 3. 实习/实践经验（25分）
-- 实习经历的质量和相关性
-
-### 4. 技能与特长（20分）
-- 专业技能匹配度
-
-### 5. 项目/校园活动（15分）
-- 项目经历的含金量
-
-### 6. 自我评价与潜力（10分）
-- 自我认知是否清晰
-
----
-
-## 本次简历内容：
-${resumeText}
-
-## 评分原则：
-1. 本次评分应基于本次简历的实际内容
-2. 如果简历内容确实有改进时，才应提高对应维度的分数
-3. 重点关注哪些方面确实改进了
-
-## 输出要求：
-请返回JSON格式：
-{
-  "score": 85,
-  "improved": true,
-  "improvement": "具体改进了什么",
-  "dimensions": {
-    "basic": 12,
-    "education": 13,
-    "experience": 22,
-    "skills": 16,
-    "projects": 12,
-    "potential": 10
-  },
-  "newStrengths": "本次新增的亮点",
-  "remainingIssues": "仍未改进的问题",
-  "newIssues": "本次新出现的问题",
-  "reason": "本次评分综合理由"
-}`,
+      user_prompt: '你是一位资深HR专家，负责评估学生修改后的求职简历，并与之前的评分进行对比分析。\n\n## 上次评分概况\n- 上次总分：${previousScore}分\n- 上次评价：${previousReason}\n\n## 本次评估维度（总分100分）：\n\n### 1. 基本信息与结构（15分）\n- 简历格式是否规范、清晰\n- 信息是否完整\n- 整体结构是否合理\n\n### 2. 教育背景（15分）\n- 学校层次与专业相关性\n\n### 3. 实习/实践经验（25分）\n- 实习经历的质量和相关性\n\n### 4. 技能与特长（20分）\n- 专业技能匹配度\n\n### 5. 项目/校园活动（15分）\n- 项目经历的含金量\n\n### 6. 自我评价与潜力（10分）\n- 自我认知是否清晰\n\n---\n\n## 本次简历内容：\n${resumeText}\n\n## 评分原则：\n1. 本次评分应基于本次简历的实际内容\n2. 如果简历内容确实有改进时，才应提高对应维度的分数\n3. 重点关注哪些方面确实改进了\n\n## 输出要求：\n请返回JSON格式：\n{\n  "score": 85,\n  "improved": true,\n  "improvement": "具体改进了什么",\n  "dimensions": {\n    "basic": 12,\n    "education": 13,\n    "experience": 22,\n    "skills": 16,\n    "projects": 12,\n    "potential": 10\n  },\n  "newStrengths": "本次新增的亮点",\n  "remainingIssues": "仍未改进的问题",\n  "newIssues": "本次新出现的问题",\n  "reason": "本次评分综合理由"\n}',
       variables: ['resumeText', 'previousScore', 'previousReason'],
       model_params: { max_tokens: 1024 }
     },
     resume_modification: {
       system_prompt: '',
-      user_prompt: `你是一位HR专家，需要给学生的简历提出具体、可操作的修改意见。
-
-简历：
-${resumeText}
-
-## 要求：
-1. 直接给出修改意见，不要评价
-2. 意见要具体、可操作
-3. 最多3条最关键的修改建议
-4. 用大白话，通俗易懂
-5. 不要超过50字
-
-直接输出修改意见，不要多余解释。`,
+      user_prompt: '你是一位HR专家，需要给学生的简历提出具体、可操作的修改意见。\n\n简历：\n${resumeText}\n\n## 要求：\n1. 直接给出修改意见，不要评价\n2. 意见要具体、可操作\n3. 最多3条最关键的修改建议\n4. 用大白话，通俗易懂\n5. 不要超过50字\n\n直接输出修改意见，不要多余解释。',
       variables: ['resumeText'],
       model_params: { max_tokens: 200 }
     },
     resume_simple_comment: {
       system_prompt: '',
-      user_prompt: `你是一位HR专家，用简短的大白话评价这份简历。
-
-简历：
-${resumeText}
-
-## 要求：
-1. 不超过30个字
-2. 用最通俗易懂的大白话
-3. 可以是正面评价，也可以指出小问题
-4. 不要用专业术语
-
-直接输出一句话评价。`,
+      user_prompt: '你是一位HR专家，用简短的大白话评价这份简历。\n\n简历：\n${resumeText}\n\n## 要求：\n1. 不超过30个字\n2. 用最通俗易懂的大白话\n3. 可以是正面评价，也可以指出小问题\n4. 不要用专业术语\n\n直接输出一句话评价。',
       variables: ['resumeText'],
       model_params: { max_tokens: 100 }
     },
     job_match: {
       system_prompt: '',
-      user_prompt: `你是一位资深 HR，请根据以下简历和岗位信息评估匹配度。
-
-简历：
-${resumeText}
-
-岗位：${jobTitle}
-要求：${jobRequirements}
-
-请评估简历与岗位的匹配程度，并给出是否建议通过。
-请以 JSON 格式返回：
-{
-  "match_score": 85,
-  "suggestion": "简历与岗位要求高度匹配，建议通过",
-  "pass_recommendation": true
-}`,
+      user_prompt: '你是一位资深 HR，请根据以下简历和岗位信息评估匹配度。\n\n简历：\n${resumeText}\n\n岗位：${jobTitle}\n要求：${jobRequirements}\n\n请评估简历与岗位的匹配程度，并给出是否建议通过。\n请以 JSON 格式返回：\n{\n  "match_score": 85,\n  "suggestion": "简历与岗位要求高度匹配，建议通过",\n  "pass_recommendation": true\n}',
       variables: ['resumeText', 'jobTitle', 'jobRequirements'],
       model_params: { max_tokens: 256 }
     },
     interview_reference: {
       system_prompt: '',
-      user_prompt: `你是一位面试官。请根据以下简历和岗位信息，生成面试参考：
-
-简历：
-${resumeText}
-
-岗位：${jobTitle}
-要求：${jobRequirements}
-
-请提供：
-1）推荐提问方向
-2）评价参考要点`,
+      user_prompt: '你是一位面试官。请根据以下简历和岗位信息，生成面试参考：\n\n简历：\n${resumeText}\n\n岗位：${jobTitle}\n要求：${jobRequirements}\n\n请提供：\n1）推荐提问方向\n2）评价参考要点',
       variables: ['resumeText', 'jobTitle', 'jobRequirements'],
       model_params: { max_tokens: 600 }
     },
     interview_comment: {
       system_prompt: '',
-      user_prompt: `你是一位资深面试官。请根据以下面试打分，生成一段专业、简洁的面试评语。
-
-面试得分：
-- 表达能力（满分20）：${expressionScore}分
-- 专业知识（满分30）：${knowledgeScore}分
-- 应变能力（满分30）：${adaptabilityScore}分
-- 职业素养（满分20）：${professionalismScore}分
-
-要求：
-1. 字数控制在50-100字之间
-2. 不要包含具体分数
-3. 语言客观专业，突出优点和不足
-
-请直接给出评语。`,
+      user_prompt: '你是一位资深面试官。请根据以下面试打分，生成一段专业、简洁的面试评语。\n\n面试得分：\n- 表达能力（满分20）：${expressionScore}分\n- 专业知识（满分30）：${knowledgeScore}分\n- 应变能力（满分30）：${adaptabilityScore}分\n- 职业素养（满分20）：${professionalismScore}分\n\n要求：\n1. 字数控制在50-100字之间\n2. 不要包含具体分数\n3. 语言客观专业，突出优点和不足\n\n请直接给出评语。',
       variables: ['expressionScore', 'knowledgeScore', 'adaptabilityScore', 'professionalismScore'],
       model_params: { max_tokens: 300 }
     },
     final_feedback: {
       system_prompt: '',
-      user_prompt: `你是一位职业导师。请根据学生的整体表现生成综合评价。
-
-- 简历得分：${resumeScore}分
-- 面试得分：${interviewScore}分
-- 投递岗位：${jobTitles}
-
-请生成一段综合评价和改进建议，帮助学生了解自己的优势和不足。`,
+      user_prompt: '你是一位职业导师。请根据学生的整体表现生成综合评价。\n\n- 简历得分：${resumeScore}分\n- 面试得分：${interviewScore}分\n- 投递岗位：${jobTitles}\n\n请生成一段综合评价和改进建议，帮助学生了解自己的优势和不足。',
       variables: ['resumeScore', 'interviewScore', 'jobTitles'],
       model_params: { max_tokens: 600 }
     }

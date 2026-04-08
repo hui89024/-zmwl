@@ -6,114 +6,6 @@ import { getPrompt } from './prompts.js'
 const apiKey = process.env.ANTHROPIC_API_KEY
 const client = apiKey ? new Anthropic({ apiKey }) : null
 
-export async function evaluateResume(text) {
-  const config = await getActiveConfig()
-  if (!config) return { score: 60, reason: 'AI not configured', dimensions: {} }
-
-  try {
-    // 从数据库获取提示词
-    const prompt = await getPrompt('resume_evaluate', {
-      resumeText: text.slice(0, 4000)
-    })
-
-    const maxTokens = prompt.modelParams.max_tokens || config.maxTokens || 1024
-
-    if (config.provider === 'anthropic') {
-      const client = createAIClient(config)
-      const response = await client.messages.create({
-        model: config.model,
-        max_tokens: maxTokens,
-        system: prompt.systemPrompt,
-        messages: [{ role: 'user', content: prompt.userPrompt }]
-      })
-      const textContent = response.content?.[0]?.text
-      if (!textContent) return { score: 60, reason: 'AI evaluation failed', dimensions: {} }
-      return parseResumeResponse(textContent)
-    } else {
-      const client = createAIClient(config)
-      const messages = []
-      if (prompt.systemPrompt) {
-        messages.push({ role: 'system', content: prompt.systemPrompt })
-      }
-      messages.push({ role: 'user', content: prompt.userPrompt })
-
-      const response = await client.chat.completions.create({
-        model: config.model,
-        messages,
-        max_tokens: maxTokens,
-        temperature: config.temperature
-      })
-      const textContent = response.choices?.[0]?.message?.content
-      if (!textContent) return { score: 60, reason: 'AI evaluation failed', dimensions: {} }
-      return parseResumeResponse(textContent)
-    }
-  } catch (err) {
-    return { score: 60, reason: 'AI evaluation failed: ' + err.message, dimensions: {} }
-  }
-}
-
-// 二次评分（修改后重新评分）
-export async function reEvaluateResume(text, previousScore, previousReason, previousDimensions) {
-  const config = await getActiveConfig()
-  if (!config) return { score: 60, reason: 'AI not configured', improved: false, dimensions: {} }
-
-  // 构建上次维度的描述
-  let previousDimensionsStr = ''
-  if (previousDimensions) {
-    previousDimensionsStr = `
-## 上次详细维度评分（满分100分）
-- 基本信息与结构：${previousDimensions.basic || '?'}/15分
-- 教育背景：${previousDimensions.education || '?'}/15分
-- 实习/实践经验：${previousDimensions.experience || '?'}/25分
-- 技能与特长：${previousDimensions.skills || '?'}/20分
-- 项目/校园活动：${previousDimensions.projects || '?'}/15分
-- 自我评价与潜力：${previousDimensions.potential || '?'}/10分`
-  }
-
-  try {
-    // 从数据库获取提示词
-    const prompt = await getPrompt('resume_re_evaluate', {
-      resumeText: text.slice(0, 4000),
-      previousScore: previousScore || '60',
-      previousReason: (previousReason || '无') + previousDimensionsStr
-    })
-
-    const maxTokens = prompt.modelParams.max_tokens || config.maxTokens || 1024
-
-    if (config.provider === 'anthropic') {
-      const client = createAIClient(config)
-      const response = await client.messages.create({
-        model: config.model,
-        max_tokens: maxTokens,
-        system: prompt.systemPrompt,
-        messages: [{ role: 'user', content: prompt.userPrompt }]
-      })
-      const textContent = response.content?.[0]?.text
-      if (!textContent) return { score: 60, reason: 'AI evaluation failed', improved: false, dimensions: {} }
-      return parseReEvaluateResponse(textContent)
-    } else {
-      const client = createAIClient(config)
-      const messages = []
-      if (prompt.systemPrompt) {
-        messages.push({ role: 'system', content: prompt.systemPrompt })
-      }
-      messages.push({ role: 'user', content: prompt.userPrompt })
-
-      const response = await client.chat.completions.create({
-        model: config.model,
-        messages,
-        max_tokens: maxTokens,
-        temperature: config.temperature
-      })
-      const textContent = response.choices?.[0]?.message?.content
-      if (!textContent) return { score: 60, reason: 'AI evaluation failed', improved: false, dimensions: {} }
-      return parseReEvaluateResponse(textContent)
-    }
-  } catch (err) {
-    return { score: 60, reason: 'AI evaluation failed: ' + err.message, improved: false, dimensions: {} }
-  }
-}
-
 export async function generateInterviewReference(resumeText, job) {
   const config = await getActiveConfig()
   if (!config) return 'AI not configured'
@@ -316,64 +208,6 @@ function parseJSONResponse(text) {
   return { score: 60, reason: 'Parse failed' }
 }
 
-// 解析简历评分响应（初次评分）
-function parseResumeResponse(text) {
-  try {
-    const json = text.match(/\{[\s\S]*\}/)
-    if (json) {
-      const parsed = JSON.parse(json[0])
-      // 确保必要字段存在
-      return {
-        score: Math.max(0, Math.min(100, Math.round(parsed.score || 60))),
-        dimensions: {
-          basic: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.basic || 10))),
-          education: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.education || 10))),
-          experience: Math.max(0, Math.min(25, Math.round(parsed.dimensions?.experience || 15))),
-          skills: Math.max(0, Math.min(20, Math.round(parsed.dimensions?.skills || 12))),
-          projects: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.projects || 10))),
-          potential: Math.max(0, Math.min(10, Math.round(parsed.dimensions?.potential || 6)))
-        },
-        strengths: parsed.strengths || '',
-        weaknesses: parsed.weaknesses || '',
-        reason: parsed.reason || ''
-      }
-    }
-  } catch (e) {
-    console.error('Parse resume response error:', e)
-  }
-  return { score: 60, dimensions: {}, strengths: '', weaknesses: '', reason: 'Parse failed' }
-}
-
-// 解析简历二次评分响应
-function parseReEvaluateResponse(text) {
-  try {
-    const json = text.match(/\{[\s\S]*\}/)
-    if (json) {
-      const parsed = JSON.parse(json[0])
-      return {
-        score: Math.max(0, Math.min(100, Math.round(parsed.score || 60))),
-        improved: parsed.improved || false,
-        improvement: parsed.improvement || '',
-        dimensions: {
-          basic: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.basic || 10))),
-          education: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.education || 10))),
-          experience: Math.max(0, Math.min(25, Math.round(parsed.dimensions?.experience || 15))),
-          skills: Math.max(0, Math.min(20, Math.round(parsed.dimensions?.skills || 12))),
-          projects: Math.max(0, Math.min(15, Math.round(parsed.dimensions?.projects || 10))),
-          potential: Math.max(0, Math.min(10, Math.round(parsed.dimensions?.potential || 6)))
-        },
-        newStrengths: parsed.newStrengths || '',
-        remainingIssues: parsed.remainingIssues || '',
-        newIssues: parsed.newIssues || '',
-        reason: parsed.reason || ''
-      }
-    }
-  } catch (e) {
-    console.error('Parse re-evaluate response error:', e)
-  }
-  return { score: 60, improved: false, dimensions: {}, reason: 'Parse failed' }
-}
-
 export function maskApiKey(key) {
   if (!key || key.length < 13) return key
   return key.slice(0, 6) + '...' + key.slice(-6)
@@ -414,13 +248,13 @@ export async function generateResumeModification(text, score) {
         model: config.model,
         messages,
         max_tokens: maxTokens,
-        temperature: config.temperature
+        temperature: prompt.modelParams.temperature ?? config.temperature ?? 0.7
       })
       return response.choices?.[0]?.message?.content?.trim() || '请修改简历内容'
     }
   } catch (err) {
     console.error('Generate modification error:', err)
-    return '请修改简历：完善实习经历描述，量化工作成果'
+    throw new Error('AI生成失败: ' + (err.message || '未知错误'))
   }
 }
 
@@ -459,13 +293,13 @@ export async function generateSimpleComment(text, score) {
         model: config.model,
         messages,
         max_tokens: maxTokens,
-        temperature: config.temperature
+        temperature: prompt.modelParams.temperature ?? config.temperature ?? 0.7
       })
       return response.choices?.[0]?.message?.content?.trim() || '简历整体还行，可进一步完善'
     }
   } catch (err) {
     console.error('Generate comment error:', err)
-    return '简历整体还行，可进一步完善'
+    throw new Error('AI生成失败: ' + (err.message || '未知错误'))
   }
 }
 

@@ -89,13 +89,7 @@
                 {{ getSortIcon('job_company') }}
               </span>
             </th>
-            <th @click="toggleSort('ai_match_score')" class="sortable">
-              匹配度
-              <span class="sort-icon" :class="getSortClass('ai_match_score')">
-                {{ getSortIcon('ai_match_score') }}
-              </span>
-            </th>
-            <th>AI建议</th>
+
             <th>简历</th>
             <th @click="toggleSort('final_status')" class="sortable">
               当前状态
@@ -119,18 +113,7 @@
             <td>{{ a.student_name }}</td>
             <td>{{ a.job_title }}</td>
             <td>{{ a.job_company }}</td>
-            <td>
-              <span v-if="a.ai_match_score !== null && a.ai_match_score !== undefined" class="score-badge" :class="getScoreClass(a.ai_match_score)">
-                {{ a.ai_match_score }}%
-              </span>
-              <span v-else class="text-muted">-</span>
-            </td>
-            <td class="suggestion-cell">
-              <button v-if="a.ai_suggestion || a.resume_ai_suggestion" class="btn-link" @click="viewSuggestion(a)">
-                查看
-              </button>
-              <span v-else class="text-muted">-</span>
-            </td>
+
             <td>
               <button class="btn-link" @click="viewResume(a)">
                 查看简历
@@ -188,44 +171,7 @@
       </div>
     </div>
 
-    <!-- AI建议弹窗 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showSuggestionModal" class="modal-overlay" @click="showSuggestionModal = false">
-          <div class="modal-container" @click.stop>
-            <div class="modal-header">
-              <h3>AI建议详情</h3>
-              <button class="modal-close" @click="showSuggestionModal = false">&times;</button>
-            </div>
-            <div class="modal-body" v-if="selectedItem">
-              <div class="detail-row">
-                <span class="detail-label">学生：</span>
-                <span class="detail-value">{{ selectedItem.student_name }}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">岗位：</span>
-                <span class="detail-value">{{ selectedItem.job_title }}</span>
-              </div>
-              <div class="detail-row" v-if="selectedItem.ai_match_score !== null && selectedItem.ai_match_score !== undefined">
-                <span class="detail-label">匹配度：</span>
-                <span class="detail-value">
-                  <span class="score-badge" :class="getScoreClass(selectedItem.ai_match_score)">
-                    {{ selectedItem.ai_match_score }}%
-                  </span>
-                </span>
-              </div>
-              <div class="detail-row block">
-                <span class="detail-label">AI建议：</span>
-                <div class="detail-value suggestion-box">{{ selectedItem.ai_suggestion || selectedItem.resume_ai_suggestion || '暂无建议' }}</div>
-              </div>
-            </div>
-            <div class="modal-footer">
-              <button class="btn-primary" @click="showSuggestionModal = false">关闭</button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+
 
     <!-- 简历查看弹窗 -->
     <Teleport to="body">
@@ -272,7 +218,6 @@ const { proxy } = getCurrentInstance()
 
 const list = ref([])
 const selectedIds = ref([])
-const showSuggestionModal = ref(false)
 const showResumeModal = ref(false)
 const selectedItem = ref(null)
 const resumeUrl = ref('')
@@ -445,10 +390,6 @@ function getScoreClass(score) {
   return 'score-low'
 }
 
-function viewSuggestion(item) {
-  selectedItem.value = item
-  showSuggestionModal.value = true
-}
 
 async function viewResume(item) {
   selectedItem.value = item
