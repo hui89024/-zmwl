@@ -15,6 +15,7 @@ import scoresRouter from './routes/scores.js'
 import aiConfigRouter from './routes/ai-config.js'
 import systemRouter from './routes/system.js'
 import logsRouter from './routes/logs.js'
+import signinRouter from './routes/signin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = process.env.PORT || 3001
@@ -35,6 +36,7 @@ export function createApp() {
   application.use('/api/admin', aiConfigRouter)
   application.use('/api/system', systemRouter)
   application.use('/api/logs', logsRouter)
+  application.use('/api/signin', signinRouter)
   application.use(errorHandler)
   return application
 }
