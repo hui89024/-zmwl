@@ -54,25 +54,62 @@
             </div>
             <div class="uploading-text">简历上传中</div>
             <div class="uploading-hint">时间有点长请勿刷新或退出当前页面，否则会上传失败！！！</div>
-            <div class="uploading-wait">预计等待{{ countdown }}秒...</div>
+            <div class="uploading-wait">已经用时{{ countdown }}秒...</div>
           </div>
         </div>
       </Transition>
     </Teleport>
     <div class="card table-responsive resume-list" v-if="list.length">
       <table class="data-table">
-        <thead><tr><th>文件名</th><th>AI评分</th><th>最终评分</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>文件名</th><th>AI评分</th><th>最终评分</th><th>老师意见</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="r in list" :key="r.id">
             <td>{{ decodeFileName(r.file_name) }}</td>
-            <td><span class="score">{{ r.auto_score }}</span></td>
-            <td><span class="score">{{ r.adjusted_score }}</span></td>
-            <td><span class="badge" :class="r.status === 'active' ? 'badge-success' : 'badge-info'">{{ r.status }}</span></td>
-            <td><button class="btn-danger" @click="del(r.id)">删除</button></td>
+            <td><span class="score">{{ r.auto_score ? Number(r.auto_score).toFixed(2) : '-' }}</span></td>
+            <td><span class="score">{{ r.adjusted_score ? Number(r.adjusted_score).toFixed(2) : '-' }}</span></td>
+            <td>
+              <template v-if="r.ai_suggestion">
+                <button class="btn-link" @click="viewSuggestion(r)">查看意见</button>
+              </template>
+              <span v-else class="text-muted">暂无</span>
+            </td>
+            <td>
+              <template v-if="r.ai_suggestion && r.ai_suggestion.includes('[需要修改]')">
+                <button class="btn-success btn-xs" @click="reuploadFromList(r)">重新上传</button>
+              </template>
+              <template v-else>
+                <button class="btn-danger btn-xs" @click="del(r.id)">删除</button>
+              </template>
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <!-- 老师意见弹窗 -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showSuggestionModal" class="modal-overlay" @click="showSuggestionModal = false">
+          <div class="modal-container" @click.stop>
+            <div class="modal-header">
+              <h3>老师意见</h3>
+              <button class="modal-close" @click="showSuggestionModal = false">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="suggestion-content">{{ currentSuggestion }}</div>
+              <!-- 只有老师勾选"需要修改"时才显示重新上传按钮 -->
+              <div v-if="currentSuggestion && currentSuggestion.includes('[需要修改]')" class="reupload-hint">
+                <p>教师要求修改简历，请重新上传新版本。</p>
+                <button class="btn-secondary btn-reupload" @click="reuploadFromSuggestion">重新上传简历</button>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn-primary" @click="showSuggestionModal = false">关闭</button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -89,6 +126,47 @@ const isDragOver = ref(false)
 const uploading = ref(false)
 const countdown = ref(60)
 let countdownTimer = null
+
+// 老师意见弹窗
+const showSuggestionModal = ref(false)
+const currentSuggestion = ref('')
+const currentResumeId = ref(null) // 当前查看意见的简历ID
+const uploadMode = ref('normal') // 'normal' 或 'suggestion'（从意见修改）
+
+// 查看意见
+function viewSuggestion(resume) {
+  currentSuggestion.value = resume.ai_suggestion
+  currentResumeId.value = resume.id
+
+  // 如果老师要求修改简历，直接触发文件选择并上传
+  if (currentSuggestion.value && currentSuggestion.value.includes('[需要修改]')) {
+    uploadMode.value = 'suggestion'
+    // 延迟一点让弹窗关闭后再触发文件选择
+    setTimeout(() => {
+      triggerFileInput()
+    }, 100)
+  } else {
+    showSuggestionModal.value = true
+  }
+}
+
+// 从意见弹窗重新上传
+function reuploadFromSuggestion() {
+  showSuggestionModal.value = false
+  if (currentResumeId.value) {
+    uploadMode.value = 'suggestion'
+    triggerFileInput()
+  } else {
+    proxy.$alert?.('无法确定要替换的简历，请重试')
+  }
+}
+
+// 从列表直接重新上传
+function reuploadFromList(resume) {
+  currentResumeId.value = resume.id
+  uploadMode.value = 'suggestion'
+  triggerFileInput()
+}
 
 onMounted(() => load())
 
@@ -128,7 +206,14 @@ function handleDrop(e) {
 }
 
 function onFileChange(e) {
-  file.value = e.target.files[0]
+  const selectedFile = e.target.files[0]
+  if (selectedFile) {
+    file.value = selectedFile
+    // 如果是从意见弹窗触发，直接自动上传
+    if (uploadMode.value === 'suggestion') {
+      upload()
+    }
+  }
 }
 
 function clearFile() {
@@ -153,23 +238,29 @@ function decodeFileName(fileName) {
 async function upload() {
   if (!file.value) return
   uploading.value = true
-  countdown.value = 60
-  // 启动倒计时
+  countdown.value = 0
+  // 启动计时器
   countdownTimer = setInterval(() => {
-    if (countdown.value > 0) {
-      countdown.value--
-    }
+    countdown.value++
   }, 1000)
   try {
     const fd = new FormData()
     fd.append('file', file.value)
+    
+    // 如果学生已有简历且不是从意见弹窗触发上传，则标记为学生主动修改
+    if (list.value.length > 0 && uploadMode.value === 'normal') {
+      fd.append('modification_type', 'student_modified')
+    } else if (uploadMode.value === 'suggestion') {
+      // 从意见弹窗重新上传，标记为根据意见修改
+      fd.append('modification_type', 'suggestion_modified')
+    }
+    
     await request.post('/api/resumes', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
     file.value = null
     if (fileInput.value) fileInput.value.value = ''
+    uploadMode.value = 'normal' // 重置上传模式
     proxy.$alert?.('上传成功')
     await load()
-    // 触发 AI 岗位匹配分析
-    await analyzeJobMatches()
   } catch (error) {
     const msg = error.response?.data?.error || error.message || '上传失败'
     proxy.$alert?.(msg)
@@ -180,22 +271,6 @@ async function upload() {
       clearInterval(countdownTimer)
       countdownTimer = null
     }
-  }
-}
-
-// 触发 AI 岗位匹配分析
-async function analyzeJobMatches() {
-  try {
-    console.log('正在分析岗位匹配度...')
-    const result = await request.post('/api/jobs/analyze-matches')
-    console.log(`已分析 ${result.analyzed} 个岗位`)
-    // 显示成功提示
-    if (proxy?.$alert) {
-      proxy.$alert(`已为您分析 ${result.analyzed} 个岗位的匹配度，请前往岗位广场查看`)
-    }
-  } catch (error) {
-    console.error('岗位匹配分析失败:', error)
-    // 静默失败，不影响用户体验
   }
 }
 
@@ -332,6 +407,139 @@ async function del(id) {
   font-weight: 700;
   color: #667eea;
   font-size: 1.1rem;
+}
+
+.text-muted {
+  color: #999;
+  font-size: 0.9rem;
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+/* 老师意见弹窗样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 15px;
+}
+
+.modal-container {
+  background: #fff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 500px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  animation: modal-slide 0.3s ease-out;
+  overflow: hidden;
+}
+
+@keyframes modal-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #eee;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #333;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #999;
+  cursor: pointer;
+  padding: 0;
+}
+
+.modal-close:hover {
+  color: #333;
+}
+
+.modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.suggestion-content {
+  padding: 16px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  color: #475569;
+  font-size: 0.95rem;
+}
+
+.reupload-hint {
+  margin-top: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #fbbf24;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.reupload-hint p {
+  margin: 0 0 12px 0;
+  color: #92400e;
+  font-size: 0.95rem;
+}
+
+.btn-reupload {
+  padding: 10px 24px;
+  font-size: 0.95rem;
+}
+
+.modal-footer {
+  padding: 16px 20px;
+  border-top: 1px solid #eee;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* 过渡动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
 /* 上传中弹窗样式 */

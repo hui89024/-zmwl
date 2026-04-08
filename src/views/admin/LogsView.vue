@@ -8,6 +8,12 @@
         <button class="btn-success" @click="exportToExcel">
           <span>📊 导出日志</span>
         </button>
+        <button class="btn-warning" @click="cleanupLogs">
+          <span>🗑️ 清理日志</span>
+        </button>
+      </div>
+      <div class="toolbar-right">
+        <span class="log-count">共 {{ total }} 条日志</span>
       </div>
     </div>
 
@@ -237,6 +243,26 @@ function resetFilter() {
   filterEndDate.value = ''
   currentPage.value = 1
   loadLogs()
+}
+
+async function cleanupLogs() {
+  if (total.value < 50) {
+    await proxy.$alert('日志数量不足50条，暂不需要清理')
+    return
+  }
+
+  if (!confirm(`确定要清理最前面的50条旧日志吗？清理后将保留最新的日志记录。`)) {
+    return
+  }
+
+  try {
+    await request.delete('/api/logs/cleanup')
+    await proxy.$alert('日志清理成功！')
+    await loadLogs()
+  } catch (error) {
+    console.error('清理日志失败:', error)
+    await proxy.$alert('清理失败: ' + (error.message || '未知错误'))
+  }
 }
 
 async function exportToExcel() {

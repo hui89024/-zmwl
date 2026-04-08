@@ -37,10 +37,13 @@
         >
           放大
         </button>
+        <button class="pdf-btn" @click="zoomFit">
+          适合宽度
+        </button>
       </div>
     </div>
 
-    <!-- PDF 渲染区域 -->
+    <!-- PDF 渲染区域 - 可滚动 -->
     <div ref="containerRef" class="pdf-canvas-container">
       <div v-if="loading" class="pdf-loading">
         <div class="pdf-spinner"></div>
@@ -50,7 +53,9 @@
         <p>{{ error }}</p>
         <p v-if="errorDetail" class="pdf-error-detail">{{ errorDetail }}</p>
       </div>
-      <canvas v-else ref="canvasRef" class="pdf-canvas"></canvas>
+      <div v-else class="pdf-page-wrapper">
+        <canvas ref="canvasRef" class="pdf-canvas"></canvas>
+      </div>
     </div>
   </div>
 </template>
@@ -83,6 +88,12 @@ const canvasRef = ref(null)
 
 // PDF 文档实例
 let pdfDoc = null
+
+// 计算适应容器宽度的缩放比例
+function calculateFitScale() {
+  if (!containerRef.value || !pdfDoc) return 1.0
+  return 1.0 // 默认保持1.0，让容器滚动
+}
 
 // 加载 PDF
 async function loadPdf() {
@@ -151,9 +162,11 @@ async function renderPage() {
     canvas.width = viewport.width
     canvas.height = viewport.height
 
-    // 设置 canvas 样式确保正确显示
-    canvas.style.width = viewport.width + 'px'
-    canvas.style.height = viewport.height + 'px'
+    // 设置 canvas 样式：宽度100%，高度自适应，保持滚动
+    canvas.style.width = '100%'
+    canvas.style.height = 'auto'
+    canvas.style.maxWidth = 'none'
+    canvas.style.display = 'block'
 
     // 渲染页面
     const renderContext = {
@@ -208,6 +221,20 @@ function zoomOut() {
   }
 }
 
+function zoomFit() {
+  // 重置为100%并滚动到顶部
+  scale.value = 1.0
+  nextTick(() => {
+    setTimeout(() => {
+      renderPage()
+      if (containerRef.value) {
+        containerRef.value.scrollTop = 0
+        containerRef.value.scrollLeft = 0
+      }
+    }, 50)
+  })
+}
+
 // 监听 URL 变化
 watch(() => props.url, () => {
   if (props.url) {
@@ -233,9 +260,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f5f5f5;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
+  background: #525659;
   overflow: hidden;
 }
 
@@ -243,9 +268,9 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 15px;
-  background: #fff;
-  border-bottom: 1px solid #e6e6e6;
+  padding: 8px 12px;
+  background: #323639;
+  border-bottom: 1px solid #4a4a4a;
   flex-shrink: 0;
 }
 
@@ -253,35 +278,36 @@ onUnmounted(() => {
 .pdf-zoom {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pdf-btn {
-  padding: 5px 12px;
+  padding: 4px 10px;
   font-size: 12px;
-  color: #555;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 2px;
+  color: #ddd;
+  background: #4a4a4a;
+  border: 1px solid #5a5a5a;
+  border-radius: 3px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .pdf-btn:hover:not(:disabled) {
+  background: #5a5a5a;
   border-color: #009688;
-  color: #009688;
+  color: #fff;
 }
 
 .pdf-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .pdf-page-info,
 .pdf-zoom-level {
-  font-size: 13px;
-  color: #666;
-  min-width: 60px;
+  font-size: 12px;
+  color: #aaa;
+  min-width: 50px;
   text-align: center;
 }
 
@@ -289,14 +315,25 @@ onUnmounted(() => {
   flex: 1;
   overflow: auto;
   display: flex;
-  align-items: flex-start;
   justify-content: center;
-  padding: 20px;
+  padding: 15px;
+  /* 启用平滑滚动 */
+  scroll-behavior: smooth;
+}
+
+.pdf-page-wrapper {
+  /* 页面包装器，居中显示 */
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
 }
 
 .pdf-canvas {
   background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  /* 初始宽度100%，允许滚动 */
+  max-width: 100%;
+  display: block;
 }
 
 .pdf-loading {
@@ -305,13 +342,13 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #666;
+  color: #aaa;
 }
 
 .pdf-spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid #e6e6e6;
+  border: 3px solid #555;
   border-top-color: #009688;
   border-radius: 50%;
   animation: pdf-spin 1s linear infinite;
@@ -330,7 +367,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #666;
+  color: #aaa;
   text-align: center;
   padding: 20px;
 }
@@ -342,7 +379,7 @@ onUnmounted(() => {
 
 .pdf-error-detail {
   font-size: 12px;
-  color: #999;
+  color: #777;
   word-break: break-all;
   max-width: 100%;
 }
@@ -351,13 +388,15 @@ onUnmounted(() => {
 @media (max-width: 600px) {
   .pdf-toolbar {
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    padding: 8px;
   }
 
   .pdf-nav,
   .pdf-zoom {
     width: 100%;
     justify-content: center;
+    flex-wrap: wrap;
   }
 }
 </style>

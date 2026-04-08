@@ -125,6 +125,35 @@
   opacity: 0.8;
 }
 
+/* 警告/清理按钮 */
+.btn-warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  background: #f59e0b;
+  color: white;
+  padding: 0 20px;
+  height: 36px;
+  line-height: 36px;
+  border-radius: 2px;
+  border: 1px solid #f59e0b;
+  cursor: pointer;
+  font-size: 14px;
+  transition: opacity 0.1s;
+}
+
+.btn-warning:hover {
+  opacity: 0.8;
+}
+
+/* 日志数量显示 */
+.log-count {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
 /* ============================================
    基础输入框样式
    ============================================ */
@@ -334,7 +363,8 @@
 
   /* 按钮移动端适配 */
   .btn-primary,
-  .btn-success {
+  .btn-success,
+  .btn-warning {
     height: 40px;
     padding: 0 16px;
     font-size: 14px;

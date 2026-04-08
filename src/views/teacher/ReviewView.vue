@@ -36,30 +36,6 @@
           />
         </div>
         <div class="filter-group">
-          <span class="filter-label">匹配度范围</span>
-          <div class="range-inputs">
-            <input
-              v-model.number="filters.minScore"
-              type="number"
-              class="input"
-              placeholder="最低"
-              min="0"
-              max="100"
-              @input="applyFilters"
-            />
-            <span class="range-separator">~</span>
-            <input
-              v-model.number="filters.maxScore"
-              type="number"
-              class="input"
-              placeholder="最高"
-              min="0"
-              max="100"
-              @input="applyFilters"
-            />
-          </div>
-        </div>
-        <div class="filter-group">
           <span class="filter-label">审核状态</span>
           <select v-model="filters.status" class="input" @change="applyFilters">
             <option value="all">全部</option>
@@ -113,14 +89,14 @@
                 {{ getSortIcon('job_company') }}
               </span>
             </th>
-            <th>AI建议</th>
-            <th>简历</th>
             <th @click="toggleSort('ai_match_score')" class="sortable">
               匹配度
               <span class="sort-icon" :class="getSortClass('ai_match_score')">
                 {{ getSortIcon('ai_match_score') }}
               </span>
             </th>
+            <th>AI建议</th>
+            <th>简历</th>
             <th @click="toggleSort('final_status')" class="sortable">
               当前状态
               <span class="sort-icon" :class="getSortClass('final_status')">
@@ -143,20 +119,22 @@
             <td>{{ a.student_name }}</td>
             <td>{{ a.job_title }}</td>
             <td>{{ a.job_company }}</td>
+            <td>
+              <span v-if="a.ai_match_score !== null && a.ai_match_score !== undefined" class="score-badge" :class="getScoreClass(a.ai_match_score)">
+                {{ a.ai_match_score }}%
+              </span>
+              <span v-else class="text-muted">-</span>
+            </td>
             <td class="suggestion-cell">
-              <button class="btn-link" @click="viewSuggestion(a)">
-                {{ truncateText(a.ai_suggestion, 15) }}
+              <button v-if="a.ai_suggestion || a.resume_ai_suggestion" class="btn-link" @click="viewSuggestion(a)">
+                查看
               </button>
+              <span v-else class="text-muted">-</span>
             </td>
             <td>
               <button class="btn-link" @click="viewResume(a)">
                 查看简历
               </button>
-            </td>
-            <td>
-              <span class="score-badge" :class="getScoreClass(a.ai_match_score)">
-                {{ a.ai_match_score || '-' }}
-              </span>
             </td>
             <td>
               <span class="status-badge" :class="getStatusClass(a.final_status)">
@@ -179,7 +157,7 @@
             </td>
           </tr>
           <tr v-if="filteredList.length === 0">
-            <td colspan="10" class="empty-cell">暂无符合条件的数据</td>
+            <td colspan="9" class="empty-cell">暂无符合条件的数据</td>
           </tr>
         </tbody>
       </table>
@@ -228,9 +206,17 @@
                 <span class="detail-label">岗位：</span>
                 <span class="detail-value">{{ selectedItem.job_title }}</span>
               </div>
+              <div class="detail-row" v-if="selectedItem.ai_match_score !== null && selectedItem.ai_match_score !== undefined">
+                <span class="detail-label">匹配度：</span>
+                <span class="detail-value">
+                  <span class="score-badge" :class="getScoreClass(selectedItem.ai_match_score)">
+                    {{ selectedItem.ai_match_score }}%
+                  </span>
+                </span>
+              </div>
               <div class="detail-row block">
                 <span class="detail-label">AI建议：</span>
-                <div class="detail-value suggestion-box">{{ selectedItem.ai_suggestion || '暂无建议' }}</div>
+                <div class="detail-value suggestion-box">{{ selectedItem.ai_suggestion || selectedItem.resume_ai_suggestion || '暂无建议' }}</div>
               </div>
             </div>
             <div class="modal-footer">
@@ -273,51 +259,7 @@
       </Transition>
     </Teleport>
 
-    <!-- 修改简历成绩弹窗 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showScoreEditModal" class="modal-overlay" @click="closeScoreEditModal">
-          <div class="modal-container" @click.stop>
-            <div class="modal-header">
-              <h3>复核通过 - 修改简历成绩</h3>
-              <button class="modal-close" @click="closeScoreEditModal">&times;</button>
-            </div>
-            <div class="modal-body" v-if="selectedItem">
-              <div class="detail-row">
-                <span class="detail-label">学生：</span>
-                <span class="detail-value">{{ selectedItem.student_name }}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">岗位：</span>
-                <span class="detail-value">{{ selectedItem.job_title }}</span>
-              </div>
-              <div class="detail-row">
-                <span class="detail-label">当前成绩：</span>
-                <span class="detail-value score-current">{{ selectedItem.resume_score || '-' }}</span>
-              </div>
-              <div class="detail-row score-edit-row">
-                <span class="detail-label">修改成绩：</span>
-                <input
-                  type="number"
-                  class="input score-input"
-                  v-model.number="newResumeScore"
-                  min="0"
-                  max="100"
-                  placeholder="输入0-100之间的分数"
-                />
-              </div>
-              <p class="score-hint">不修改则保持当前成绩，直接点击确认通过</p>
-            </div>
-            <div class="modal-footer">
-              <button class="btn-secondary" @click="closeScoreEditModal">取消</button>
-              <button class="btn-success" @click="confirmPassWithScore" :disabled="processing">
-                {{ processing ? '处理中...' : '确认通过' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+
   </div>
 </template>
 
@@ -332,12 +274,8 @@ const list = ref([])
 const selectedIds = ref([])
 const showSuggestionModal = ref(false)
 const showResumeModal = ref(false)
-const showScoreEditModal = ref(false)
 const selectedItem = ref(null)
 const resumeUrl = ref('')
-const newResumeScore = ref(null)
-const processing = ref(false)
-const pendingPassId = ref(null)
 
 // API 基础 URL
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
@@ -347,8 +285,6 @@ const filters = ref({
   studentName: '',
   jobTitle: '',
   company: '',
-  minScore: null,
-  maxScore: null,
   status: 'all'
 })
 
@@ -385,14 +321,6 @@ const filteredList = computed(() => {
   if (filters.value.company) {
     const keyword = filters.value.company.toLowerCase()
     result = result.filter(a => a.job_company && a.job_company.toLowerCase().includes(keyword))
-  }
-
-  // 匹配度范围筛选
-  if (filters.value.minScore !== null && filters.value.minScore !== '') {
-    result = result.filter(a => (a.ai_match_score || 0) >= filters.value.minScore)
-  }
-  if (filters.value.maxScore !== null && filters.value.maxScore !== '') {
-    result = result.filter(a => (a.ai_match_score || 0) <= filters.value.maxScore)
   }
 
   // 状态筛选
@@ -469,8 +397,6 @@ function resetFilters() {
     studentName: '',
     jobTitle: '',
     company: '',
-    minScore: null,
-    maxScore: null,
     status: 'all'
   }
   currentPage.value = 1
@@ -495,13 +421,6 @@ function getSortIcon(field) {
   return sortOrder.value === 'asc' ? '▲' : '▼'
 }
 
-function getScoreClass(score) {
-  if (!score) return ''
-  if (score >= 80) return 'score-high'
-  if (score >= 60) return 'score-medium'
-  return 'score-low'
-}
-
 function getStatusClass(status) {
   switch (status) {
     case '已通过': return 'status-pass'
@@ -519,111 +438,57 @@ function truncateText(text, length) {
   return text.slice(0, length) + '...'
 }
 
+function getScoreClass(score) {
+  if (score === null || score === undefined) return ''
+  if (score >= 80) return 'score-high'
+  if (score >= 60) return 'score-medium'
+  return 'score-low'
+}
+
 function viewSuggestion(item) {
   selectedItem.value = item
   showSuggestionModal.value = true
 }
 
-function viewResume(item) {
+async function viewResume(item) {
   selectedItem.value = item
-  // 处理简历文件 URL
-  let filePath = item.resume_file_path || ''
-  console.log('Raw file_path:', filePath)
-
-  if (filePath.startsWith('http')) {
-    // 对象存储 URL，直接使用
-    resumeUrl.value = filePath
-  } else {
-    // 本地存储路径处理
-    // 提取 uploads 目录后的相对路径部分
-    let relativePath = ''
-
-    if (filePath.includes('uploads/')) {
-      // 从 uploads/ 开始提取
-      const match = filePath.match(/uploads\/.+/)
-      if (match) {
-        relativePath = '/' + match[0]
-      }
+  // 通过后端代理获取简历文件
+  try {
+    const result = await request.get(`/api/resumes/${item.resume_id}/download`)
+    resumeUrl.value = result.url || `${API_BASE_URL}/api/resumes/${item.resume_id}/file`
+    if (result.file_name) {
+      selectedItem.value = { ...item, resume_file_name: result.file_name }
     }
-
-    resumeUrl.value = relativePath ? `${API_BASE_URL}${relativePath}` : ''
+  } catch (err) {
+    console.error('获取简历失败:', err)
+    // 备用方案：直接尝试
+    resumeUrl.value = `${API_BASE_URL}/api/resumes/${item.resume_id}/file`
   }
-  console.log('Final resumeUrl:', resumeUrl.value)
   showResumeModal.value = true
 }
 
 async function review(id, action) {
-  if (action === 'pass') {
-    // 点击通过时弹出修改成绩弹窗
-    const item = list.value.find(a => a.id === id)
-    if (item) {
-      selectedItem.value = item
-      newResumeScore.value = item.resume_score || null
-      pendingPassId.value = id
-      showScoreEditModal.value = true
-    }
-  } else {
-    // 不通过直接处理
-    try {
-      await request.post(`/api/applications/${id}/review`, { action })
-      selectedIds.value = selectedIds.value.filter(sid => sid !== id)
-      await load()
-    } catch (error) {
-      console.error('审核失败:', error)
-      await load()
-    }
-  }
-}
-
-function closeScoreEditModal() {
-  showScoreEditModal.value = false
-  selectedItem.value = null
-  newResumeScore.value = null
-  pendingPassId.value = null
-  processing.value = false
-}
-
-async function confirmPassWithScore() {
-  if (!pendingPassId.value) return
-
-  processing.value = true
   try {
-    // 如果输入了新成绩，先更新简历成绩
-    if (newResumeScore.value !== null && newResumeScore.value !== selectedItem.value?.resume_score) {
-      await request.post(`/api/resumes/${selectedItem.value.resume_id}/score`, {
-        score: newResumeScore.value
-      })
-    }
-
-    // 然后通过申请
-    await request.post(`/api/applications/${pendingPassId.value}/review`, { action: 'pass' })
-
-    selectedIds.value = selectedIds.value.filter(sid => sid !== pendingPassId.value)
-    closeScoreEditModal()
+    await request.post(`/api/applications/${id}/review`, { action })
+    selectedIds.value = selectedIds.value.filter(sid => sid !== id)
     await load()
   } catch (error) {
     console.error('审核失败:', error)
-    await proxy.$alert(error.response?.data?.message || '操作失败')
-    processing.value = false
+    await load()
   }
 }
 
 async function batchReview(action) {
   if (selectedIds.value.length === 0) return
 
-  // 批量通过暂时不支持修改成绩，使用确认框
-  if (action === 'pass') {
-    try {
-      await proxy.$confirm(`确定要通过选中的 ${selectedIds.value.length} 条记录吗？\n\n（批量通过不会修改简历成绩，如需修改请单独操作）`)
-    } catch {
-      return
-    }
-  } else {
-    try {
-      await proxy.$confirm(`确定要拒绝选中的 ${selectedIds.value.length} 条记录吗？`)
-    } catch {
-      return
-    }
+  const message = action === 'pass'
+    ? `确定要通过选中的 ${selectedIds.value.length} 条记录吗？`
+    : `确定要拒绝选中的 ${selectedIds.value.length} 条记录吗？`
+
+  try {
+    await proxy.$confirm(message)
+  } catch {
+    return
   }
 
   // 先保存选中的ID
@@ -812,7 +677,30 @@ async function exportToExcel() {
 
 /* AI建议单元格 */
 .suggestion-cell {
-  max-width: 120px;
+  max-width: 200px;
+}
+
+.ai-suggestion {
+  display: inline-block;
+  padding: 4px 8px;
+  background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+  border-radius: 6px;
+  font-size: 12px;
+  color: #4338ca;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-suggestion:hover {
+  background: linear-gradient(135deg, #c7d2fe 0%, #a5b4fc 100%);
+}
+
+.no-suggestion {
+  color: #999;
+  font-size: 12px;
 }
 
 /* 匹配度徽章 */
@@ -840,6 +728,10 @@ async function exportToExcel() {
 .score-low {
   background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
   color: #fff;
+}
+
+.text-muted {
+  color: #999;
 }
 
 /* 状态徽章 */
@@ -1103,43 +995,6 @@ async function exportToExcel() {
   color: #64748b;
   word-break: break-all;
   max-width: 100%;
-}
-
-/* 成绩修改弹窗样式 */
-.score-current {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #667eea;
-}
-
-.score-edit-row {
-  align-items: center;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px dashed #e2e8f0;
-}
-
-.score-input {
-  width: 120px;
-  padding: 10px 14px;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
-  font-size: 1rem;
-  text-align: center;
-  transition: all 0.2s;
-}
-
-.score-input:focus {
-  outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
-}
-
-.score-hint {
-  color: #94a3b8;
-  font-size: 13px;
-  margin-top: 1rem;
-  text-align: center;
 }
 
 /* Transition animations */

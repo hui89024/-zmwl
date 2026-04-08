@@ -5,17 +5,34 @@
       <span class="warning-icon">⚠️</span>
       <span class="warning-text">岗位列表内的岗位信息均为模拟信息，切勿带入现实！！</span>
     </div>
-    <div class="card filters">
-      <input class="input" v-model="category" placeholder="分类筛选" />
-      <button class="btn-primary" @click="load">筛选</button>
+
+    <!-- 顶部分类导航栏 -->
+    <div class="category-nav">
+      <div class="category-scroll">
+        <button
+          v-for="cat in categories"
+          :key="cat.value"
+          class="category-btn"
+          :class="{ active: selectedCategory === cat.value }"
+          @click="selectCategory(cat.value)"
+        >
+          <span class="category-text">{{ cat.label }}</span>
+        </button>
+      </div>
+      <div class="search-box">
+        <input
+          type="text"
+          v-model="searchKeyword"
+          placeholder="搜索岗位..."
+          class="search-input"
+          @keyup.enter="handleSearch"
+        />
+        <button class="search-btn" @click="handleSearch">搜索</button>
+      </div>
     </div>
+
     <div class="jobs-grid">
       <div v-for="job in jobs" :key="job.id" class="job-card" @click="openDetail(job)" title="点击查看岗位详情">
-        <!-- 匹配度徽章 -->
-        <div v-if="job.match_score !== undefined" class="match-badge" :class="'match-level-' + getMatchLevel(job.match_score)">
-          <div class="match-score">{{ job.match_score }}%</div>
-          <div class="match-label">{{ job.match_label }}</div>
-        </div>
         <div class="job-card-header">
           <div class="job-title">{{ job.title }}</div>
           <div class="job-salary">{{ job.salary_range || '薪资面议' }}</div>
@@ -191,20 +208,52 @@
 </template>
 
 <script setup>
-import { ref, onMounted, getCurrentInstance } from 'vue'
+import { ref, onMounted, getCurrentInstance, computed } from 'vue'
 import request from '../../utils/request.js'
 
 const { proxy } = getCurrentInstance()
 
 const jobs = ref([])
 const category = ref('')
+const selectedCategory = ref('')
 const showSuccessToast = ref(false)
+const allCategories = ref([])
+const searchKeyword = ref('')
+
+// 分类导航 - 动态生成
+const categories = computed(() => {
+  const base = [{ label: '全部', value: '' }]
+  const dynamic = allCategories.value
+    .filter(c => c && c.trim())
+    .map(c => ({ label: c, value: c }))
+  return [...base, ...dynamic]
+})
+
+function selectCategory(cat) {
+  selectedCategory.value = cat
+  load()
+}
+
+function handleSearch() {
+  load()
+}
 const toastMessage = ref('')
 const showDetailModal = ref(false)
 const selectedJob = ref(null)
 let toastTimer = null
 
-onMounted(() => load())
+onMounted(() => {
+  loadCategories()
+  load()
+})
+
+async function loadCategories() {
+  try {
+    const allJobs = await request.get('/api/jobs')
+    const cats = [...new Set(allJobs.map(j => j.category).filter(c => c))]
+    allCategories.value = cats
+  } catch {}
+}
 
 function openDetail(job) {
   selectedJob.value = job
@@ -224,16 +273,20 @@ async function applyFromDetail() {
   closeDetail()
 }
 async function load() {
-  const params = { include_matches: true }
-  if (category.value) params.category = category.value
-  jobs.value = await request.get('/api/jobs', { params })
-  // 按匹配度降序排序（有匹配度的排在前面）
-  jobs.value.sort((a, b) => {
-    if (a.match_score === undefined && b.match_score === undefined) return 0
-    if (a.match_score === undefined) return 1
-    if (b.match_score === undefined) return -1
-    return b.match_score - a.match_score
-  })
+  const params = {}
+  if (selectedCategory.value) params.category = selectedCategory.value
+  const res = await request.get('/api/jobs', { params })
+  // 前端搜索过滤
+  if (searchKeyword.value.trim()) {
+    const keyword = searchKeyword.value.toLowerCase()
+    jobs.value = res.filter(job =>
+      job.title?.toLowerCase().includes(keyword) ||
+      job.company?.toLowerCase().includes(keyword) ||
+      job.description?.toLowerCase().includes(keyword)
+    )
+  } else {
+    jobs.value = res
+  }
 }
 function showToast(message) {
   toastMessage.value = message
@@ -242,13 +295,6 @@ function showToast(message) {
   toastTimer = setTimeout(() => {
     showSuccessToast.value = false
   }, 3000)
-}
-
-function getMatchLevel(score) {
-  if (score >= 85) return 'high'
-  if (score >= 70) return 'good'
-  if (score >= 50) return 'medium'
-  return 'low'
 }
 
 async function apply(job) {
@@ -405,6 +451,100 @@ async function apply(job) {
   font-size: 0.95rem;
   font-weight: 500;
 }
+
+/* 分类导航栏 */
+.category-nav {
+  margin-bottom: 1.5rem;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 0.75rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e8eef4;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  position: relative;
+}
+
+.category-scroll {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 0.25rem 0.5rem;
+  flex: 1;
+}
+
+.category-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.search-box {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.search-input {
+  padding: 0.5rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 50px;
+  font-size: 0.9rem;
+  width: 180px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+
+.search-input:focus {
+  border-color: #22d3ee;
+}
+
+.search-btn {
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, #22d3ee 0%, #2dd4bf 100%);
+  color: white;
+  border: none;
+  border-radius: 50px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.search-btn:hover {
+  box-shadow: 0 4px 15px rgba(34, 211, 238, 0.35);
+}
+
+.category-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border: none;
+  border-radius: 50px;
+  background: #f4f7fb;
+  color: #64748b;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.category-btn:hover {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.15) 0%, rgba(45, 212, 191, 0.1) 100%);
+  color: #0891b2;
+  transform: translateY(-2px);
+}
+
+.category-btn.active {
+  background: linear-gradient(135deg, #22d3ee 0%, #2dd4bf 100%);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(34, 211, 238, 0.35);
+}
+
 .filters { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
 .filters .input { width: 260px; }
 
@@ -471,50 +611,6 @@ async function apply(job) {
   background: #fee2e2;
   color: #dc2626;
   font-weight: 600;
-}
-
-.match-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.match-score {
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.match-label {
-  font-size: 0.75rem;
-}
-
-.match-level-high {
-  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
-  color: #166534;
-  border: 1px solid #86efac;
-}
-
-.match-level-good {
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-  color: #1e40af;
-  border: 1px solid #93c5fd;
-}
-
-.match-level-medium {
-  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
-  color: #9a3412;
-  border: 1px solid #fdba74;
-}
-
-.match-level-low {
-  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
-  color: #4b5563;
-  border: 1px solid #d1d5db;
 }
 
 .job-divider {
@@ -617,6 +713,35 @@ async function apply(job) {
     font-size: 0.85rem;
   }
 
+  /* 移动端 - 隐藏分类导航，只保留搜索 */
+  .category-nav {
+    margin-bottom: 1rem;
+    padding: 0.5rem;
+    border-radius: 12px;
+  }
+
+  .category-scroll {
+    display: none;
+  }
+
+  .search-box {
+    width: 100%;
+    padding: 0;
+  }
+
+  .search-input {
+    flex: 1;
+    width: auto;
+    height: 40px;
+    font-size: 14px;
+  }
+
+  .search-btn {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+
   .filters {
     flex-direction: row;
     align-items: center;
@@ -666,19 +791,6 @@ async function apply(job) {
   .tag {
     font-size: 0.7rem;
     padding: 0.2rem 0.5rem;
-  }
-
-  .match-badge {
-    margin-bottom: 0.5rem;
-    padding: 0.25rem 0.625rem;
-  }
-
-  .match-score {
-    font-size: 0.9rem;
-  }
-
-  .match-label {
-    font-size: 0.7rem;
   }
 
   .job-divider {

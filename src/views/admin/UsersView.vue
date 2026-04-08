@@ -22,6 +22,7 @@
           <option value="">全部</option>
           <option value="student">学生</option>
           <option value="teacher">教师</option>
+          <option value="interviewer">面试官</option>
           <option value="admin">管理员</option>
         </select>
       </div>
@@ -64,7 +65,7 @@
             <td>{{ u.real_name || '-' }}</td>
             <td>
               <span class="status-badge" :class="getRoleClass(u.role)">
-                {{ u.role === 'teacher' ? '教师' : u.role === 'admin' ? '管理员' : '学生' }}
+                {{ getRoleText(u.role) }}
               </span>
             </td>
             <td>
@@ -132,6 +133,7 @@
                   <select class="input" v-model="newUser.role" required>
                     <option value="student">学生</option>
                     <option value="teacher">教师</option>
+                    <option value="interviewer">面试官</option>
                     <option value="admin">管理员</option>
                   </select>
                 </div>
@@ -336,8 +338,18 @@ function resetFilter() {
 function getRoleClass(role) {
   switch (role) {
     case 'teacher': return 'status-info'
+    case 'interviewer': return 'status-purple'
     case 'student': return 'status-success'
     default: return ''
+  }
+}
+
+function getRoleText(role) {
+  switch (role) {
+    case 'teacher': return '教师'
+    case 'interviewer': return '面试官'
+    case 'admin': return '管理员'
+    default: return '学生'
   }
 }
 
@@ -476,7 +488,7 @@ function exportToExcel() {
     u.username,
     u.initial_password || '-',
     u.real_name || '-',
-    u.role === 'teacher' ? '教师' : u.role === 'admin' ? '管理员' : '学生',
+    getRoleText(u.role),
     u.password_changed ? '已修改' : '默认密码'
   ])
 
@@ -521,6 +533,12 @@ function exportToExcel() {
   background: #fff3e0;
   color: #ef6c00;
   border: 1px solid #ffcc80;
+}
+
+.status-purple {
+  background: #f3e5f5;
+  color: #7b1fa2;
+  border: 1px solid #ce93d8;
 }
 
 /* 操作按钮 */

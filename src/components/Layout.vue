@@ -17,9 +17,17 @@
             <span class="nav-icon">📨</span>
             <span class="nav-text">我的投递</span>
           </router-link>
+          <router-link to="/student/interview" class="nav-item">
+            <span class="nav-icon">💬</span>
+            <span class="nav-text">我的面试</span>
+          </router-link>
           <router-link to="/student/score" class="nav-item">
             <span class="nav-icon">🏆</span>
             <span class="nav-text">成绩查询</span>
+          </router-link>
+          <router-link to="/student/help" class="nav-item">
+            <span class="nav-icon">📖</span>
+            <span class="nav-text">使用帮助</span>
           </router-link>
         </template>
         <template v-else-if="role === 'teacher'">
@@ -31,9 +39,31 @@
             <span class="nav-icon">💬</span>
             <span class="nav-text">面试评分</span>
           </router-link>
+          <router-link to="/teacher/resume-scores" class="nav-item">
+            <span class="nav-icon">📄</span>
+            <span class="nav-text">简历成绩</span>
+          </router-link>
           <router-link to="/teacher/scores" class="nav-item">
             <span class="nav-icon">📈</span>
             <span class="nav-text">成绩查看</span>
+          </router-link>
+          <router-link to="/teacher/help" class="nav-item">
+            <span class="nav-icon">📖</span>
+            <span class="nav-text">使用帮助</span>
+          </router-link>
+        </template>
+        <template v-else-if="role === 'interviewer'">
+          <router-link to="/interviewer/interview" class="nav-item">
+            <span class="nav-icon">💬</span>
+            <span class="nav-text">面试评分</span>
+          </router-link>
+          <router-link to="/interviewer/scores" class="nav-item">
+            <span class="nav-icon">📈</span>
+            <span class="nav-text">面试成绩</span>
+          </router-link>
+          <router-link to="/interviewer/help" class="nav-item">
+            <span class="nav-icon">📖</span>
+            <span class="nav-text">使用帮助</span>
           </router-link>
         </template>
         <template v-else-if="role === 'admin'">
@@ -48,6 +78,14 @@
             <span class="nav-icon">🗂️</span>
             <span class="nav-text">岗位管理</span>
           </router-link>
+          <router-link to="/admin/interviews" class="nav-item">
+            <span class="nav-icon">👥</span>
+            <span class="nav-text">面试分配</span>
+          </router-link>
+          <router-link to="/admin/signin" class="nav-item">
+            <span class="nav-icon">📷</span>
+            <span class="nav-text">签到管理</span>
+          </router-link>
           <router-link to="/admin/scores" class="nav-item">
             <span class="nav-icon">📊</span>
             <span class="nav-text">成绩总览</span>
@@ -56,13 +94,16 @@
             <span class="nav-icon">📋</span>
             <span class="nav-text">操作日志</span>
           </router-link>
+          <div class="nav-section">
+            <span class="nav-section-title">系统配置</span>
+          </div>
           <router-link to="/admin/ai-config" class="nav-item">
-            <span class="nav-icon">⚙️</span>
+            <span class="nav-icon">🤖</span>
             <span class="nav-text">AI配置</span>
           </router-link>
           <router-link to="/admin/welcome-config" class="nav-item">
             <span class="nav-icon">✨</span>
-            <span class="nav-text">欢迎语</span>
+            <span class="nav-text">欢迎语配置</span>
           </router-link>
           <div class="nav-section">
             <span class="nav-section-title">教师功能</span>
@@ -70,6 +111,10 @@
           <router-link to="/teacher/review" class="nav-item">
             <span class="nav-icon">🔍</span>
             <span class="nav-text">投递复核</span>
+          </router-link>
+          <router-link to="/teacher/resume-scores" class="nav-item">
+            <span class="nav-icon">📄</span>
+            <span class="nav-text">简历成绩</span>
           </router-link>
           <router-link to="/teacher/interview" class="nav-item">
             <span class="nav-icon">💬</span>
@@ -79,8 +124,12 @@
             <span class="nav-icon">📈</span>
             <span class="nav-text">成绩查看</span>
           </router-link>
+          <router-link to="/admin/help" class="nav-item">
+            <span class="nav-icon">📖</span>
+            <span class="nav-text">使用帮助</span>
+          </router-link>
         </template>
-      </nav>
+              </nav>
 
       <!-- 彩蛋动画 -->
       <div class="easter-container">
@@ -100,7 +149,7 @@
       <div class="logout">
         <div class="user-info">
           <span class="user-name">{{ user?.real_name || user?.username }}</span>
-          <button class="btn-help" @click="showHelp = true" title="使用手册">📖 使用手册</button>
+          <router-link :to="helpPath" class="btn-help" title="使用帮助">📖 使用帮助</router-link>
         </div>
         <button class="btn-secondary" @click="logout">退出</button>
       </div>
@@ -148,9 +197,17 @@
                     <span class="nav-icon">📬</span>
                     <span class="nav-text">我的投递</span>
                   </router-link>
+                  <router-link to="/student/interview" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">💬</span>
+                    <span class="nav-text">我的面试</span>
+                  </router-link>
                   <router-link to="/student/score" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">📊</span>
                     <span class="nav-text">成绩查询</span>
+                  </router-link>
+                  <router-link to="/student/help" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📖</span>
+                    <span class="nav-text">使用帮助</span>
                   </router-link>
                 </template>
                 <template v-else-if="role === 'teacher'">
@@ -162,20 +219,46 @@
                     <span class="nav-icon">🎯</span>
                     <span class="nav-text">面试评分</span>
                   </router-link>
+                  <router-link to="/teacher/resume-scores" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📄</span>
+                    <span class="nav-text">简历成绩</span>
+                  </router-link>
                   <router-link to="/teacher/scores" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">📊</span>
                     <span class="nav-text">成绩查看</span>
+                  </router-link>
+                  <router-link to="/teacher/help" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📖</span>
+                    <span class="nav-text">使用帮助</span>
+                  </router-link>
+                </template>
+                <template v-else-if="role === 'interviewer'">
+                  <router-link to="/interviewer/scores" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-text">面试成绩</span>
+                  </router-link>
+                  <router-link to="/interviewer/help" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📖</span>
+                    <span class="nav-text">使用帮助</span>
                   </router-link>
                 </template>
                 <template v-else-if="role === 'admin'">
                   <div class="mobile-nav-section">系统管理</div>
                   <router-link to="/admin/users" class="mobile-nav-item" @click="showMobileMenu = false">
-                    <span class="nav-icon">👥</span>
+                    <span class="nav-icon">👤</span>
                     <span class="nav-text">用户管理</span>
                   </router-link>
                   <router-link to="/admin/jobs" class="mobile-nav-item" @click="showMobileMenu = false">
-                    <span class="nav-icon">🏢</span>
+                    <span class="nav-icon">🗂️</span>
                     <span class="nav-text">岗位管理</span>
+                  </router-link>
+                  <router-link to="/admin/interviews" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">👥</span>
+                    <span class="nav-text">面试分配</span>
+                  </router-link>
+                  <router-link to="/admin/signin" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📷</span>
+                    <span class="nav-text">签到管理</span>
                   </router-link>
                   <router-link to="/admin/scores" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">📊</span>
@@ -185,33 +268,42 @@
                     <span class="nav-icon">📋</span>
                     <span class="nav-text">操作日志</span>
                   </router-link>
+                  <div class="mobile-nav-section">系统配置</div>
                   <router-link to="/admin/ai-config" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">🤖</span>
-                    <span class="nav-text">AI模型配置</span>
+                    <span class="nav-text">AI配置</span>
                   </router-link>
                   <router-link to="/admin/welcome-config" class="mobile-nav-item" @click="showMobileMenu = false">
-                    <span class="nav-icon">🎉</span>
+                    <span class="nav-icon">✨</span>
                     <span class="nav-text">欢迎语配置</span>
                   </router-link>
                   <div class="mobile-nav-section">教师功能</div>
                   <router-link to="/teacher/review" class="mobile-nav-item" @click="showMobileMenu = false">
-                    <span class="nav-icon">✅</span>
+                    <span class="nav-icon">🔍</span>
                     <span class="nav-text">投递复核</span>
                   </router-link>
+                  <router-link to="/teacher/resume-scores" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📄</span>
+                    <span class="nav-text">简历成绩</span>
+                  </router-link>
                   <router-link to="/teacher/interview" class="mobile-nav-item" @click="showMobileMenu = false">
-                    <span class="nav-icon">🎯</span>
+                    <span class="nav-icon">💬</span>
                     <span class="nav-text">面试评分</span>
                   </router-link>
                   <router-link to="/teacher/scores" class="mobile-nav-item" @click="showMobileMenu = false">
                     <span class="nav-icon">📈</span>
                     <span class="nav-text">成绩查看</span>
                   </router-link>
+                  <router-link to="/admin/help" class="mobile-nav-item" @click="showMobileMenu = false">
+                    <span class="nav-icon">📖</span>
+                    <span class="nav-text">使用帮助</span>
+                  </router-link>
                 </template>
               </nav>
               <div class="mobile-menu-actions">
-                <button class="mobile-btn-help" @click="showHelp = true; showMobileMenu = false">
-                  📖 使用手册
-                </button>
+                <router-link :to="helpPath" class="mobile-btn-help" @click="showMobileMenu = false">
+                  📖 使用帮助
+                </router-link>
                 <button class="mobile-btn-logout" @click="logout">
                   🚪 退出登录
                 </button>
@@ -227,24 +319,24 @@
       <router-view />
     </main>
 
-    <!-- 移动端底部导航栏 -->
+        <!-- 移动端底部导航栏 -->
     <nav class="mobile-bottom-nav mobile-only">
       <template v-if="role === 'student'">
         <router-link to="/student/resume" class="bottom-nav-item">
           <span class="nav-icon">📄</span>
-          <span class="nav-label">简历</span>
+          <span class="nav-label">简历管理</span>
         </router-link>
         <router-link to="/student/jobs" class="bottom-nav-item">
           <span class="nav-icon">🏢</span>
-          <span class="nav-label">岗位</span>
+          <span class="nav-label">岗位广场</span>
         </router-link>
         <router-link to="/student/applications" class="bottom-nav-item">
-          <span class="nav-icon">📬</span>
-          <span class="nav-label">投递</span>
+          <span class="nav-icon">📮</span>
+          <span class="nav-label">我的投递</span>
         </router-link>
-        <router-link to="/student/score" class="bottom-nav-item">
-          <span class="nav-icon">📊</span>
-          <span class="nav-label">成绩</span>
+        <router-link to="/student/signin" class="bottom-nav-item">
+          <span class="nav-icon">📷</span>
+          <span class="nav-label">扫码签到</span>
         </router-link>
       </template>
       <template v-else-if="role === 'teacher'">
@@ -256,9 +348,19 @@
           <span class="nav-icon">🎯</span>
           <span class="nav-label">面试</span>
         </router-link>
+        <router-link to="/teacher/resume-scores" class="bottom-nav-item">
+          <span class="nav-icon">📄</span>
+          <span class="nav-label">简历</span>
+        </router-link>
         <router-link to="/teacher/scores" class="bottom-nav-item">
           <span class="nav-icon">📊</span>
           <span class="nav-label">成绩</span>
+        </router-link>
+      </template>
+      <template v-else-if="role === 'interviewer'">
+        <router-link to="/interviewer/scores" class="bottom-nav-item">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label">面试成绩</span>
         </router-link>
       </template>
       <template v-else-if="role === 'admin'">
@@ -273,6 +375,10 @@
         <router-link to="/admin/scores" class="bottom-nav-item">
           <span class="nav-icon">📊</span>
           <span class="nav-label">成绩</span>
+        </router-link>
+        <router-link to="/admin/interviews" class="bottom-nav-item">
+          <span class="nav-icon">👥</span>
+          <span class="nav-label">分配</span>
         </router-link>
         <router-link to="/admin/logs" class="bottom-nav-item">
           <span class="nav-icon">📋</span>
@@ -349,7 +455,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '../utils/request.js'
 import WelcomeModal from './WelcomeModal.vue'
@@ -407,8 +513,14 @@ function updatePdfZoom() {
 }
 
 const roleText = computed(() => {
-  const map = { student: '学生', teacher: '教师', admin: '管理员' }
+  const map = { student: '学生', teacher: '教师', admin: '管理员', interviewer: '面试官' }
   return map[role.value] || ''
+})
+
+// 帮助页面路径
+const helpPath = computed(() => {
+  const map = { student: '/student/help', teacher: '/teacher/help', admin: '/admin/help', interviewer: '/interviewer/help' }
+  return map[role.value] || '/'
 })
 
 // 使用手册内容
@@ -920,7 +1032,111 @@ const helpContent = {
 如有问题，请联系技术支持团队。
 
 系统版本: v1.0.0
-最后更新: 2024年`
+最后更新: 2024年`,
+
+  interviewer: `# 面试官端使用手册
+
+职面未来 - 面试官管理端
+
+
+## 系统简介
+
+"职面未来"面试官端用于对已通过简历审核的学生进行面试评分，帮助完成就业模拟教学任务。
+
+
+## 功能模块
+
+### 1. 面试评分
+
+面试官可以在"面试评分"功能中：
+1. 查看分配给自己的学生列表
+2. 查看学生简历信息
+3. 对学生进行四维度面试评分
+4. 使用AI生成评语
+5. 保存面试成绩
+
+评分维度：
+- 表达能力（20分）
+- 专业知识（30分）
+- 应变能力（30分）
+- 职业素养（20分）
+
+
+### 2. 面试成绩查看
+
+查看所有已评分学生的面试成绩，包括：
+- 学生基本信息
+- 投递岗位信息
+- 四维度评分详情
+- 面试总分
+- 面试时间
+
+支持按学生姓名搜索筛选。
+
+
+## 评分标准参考
+
+### 表达能力（20分）
+
+等级 | 分数 | 说明
+- 优秀：18-20分，表达流畅，逻辑清晰，沟通能力强
+- 良好：15-17分，表达较好，偶有停顿
+- 一般：10-14分，表达一般，需要引导
+- 待提高：0-9分，表达困难，沟通不畅
+
+### 专业知识（30分）
+
+等级 | 分数 | 说明
+- 优秀：27-30分，专业扎实，回答问题准确
+- 良好：21-26分，专业较好，基本掌握
+- 一般：15-20分，专业知识一般
+- 待提高：0-14分，专业知识欠缺
+
+### 应变能力（30分）
+
+等级 | 分数 | 说明
+- 优秀：27-30分，应变能力强，处理问题得当
+- 良好：21-26分，应变能力较好
+- 一般：15-20分，应变能力一般
+- 待提高：0-14分，应变能力较弱
+
+### 职业素养（20分）
+
+等级 | 分数 | 说明
+- 优秀：18-20分，职业素养高，态度端正
+- 良好：15-17分，职业素养较好
+- 一般：10-14分，职业素养一般
+- 待提高：0-9分，职业素养有待提高
+
+
+## 常见问题
+
+### Q1: 面试官和教师的权限有什么区别？
+
+面试官拥有教师的大部分功能权限，包括：
+- 查看分配给自己的学生
+- 进行面试评分
+- 查看面试成绩
+
+主要区别是面试官通常不需要进行简历复核操作。
+
+### Q2: 如何查看分配给我的学生？
+
+在"面试评分"页面左侧列表中可以查看所有分配给自己的学生。
+
+### Q3: 可以修改已保存的评分吗？
+
+目前不支持修改已保存的评分，请确认后再提交。
+
+### Q4: 如何使用AI评语功能？
+
+在输入各项评分后，点击"生成AI评语"按钮，系统会根据评分生成评语，您也可以手动修改评语内容。
+
+
+## 退出系统
+
+点击左侧导航栏底部的【退出】按钮，安全退出系统。
+`
 }
 
 const currentHelpContent = computed(() => {
@@ -928,7 +1144,7 @@ const currentHelpContent = computed(() => {
 })
 
 const helpTitle = computed(() => {
-  const titles = { student: '学生端', teacher: '教师端', admin: '管理员端' }
+  const titles = { student: '学生端', teacher: '教师端', admin: '管理员端', interviewer: '面试官端' }
   return titles[role.value] || '使用手册'
 })
 
@@ -990,7 +1206,7 @@ function logout() {
 /* ========== PC端侧边栏 ========== */
 .sidebar {
   width: 240px;
-  background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 30%, #cffafe 60%, #a5f3fc 100%);
+  background: url('/dhl.png') center center / cover no-repeat;
   border-right: 1px solid rgba(34, 211, 238, 0.3);
   display: flex;
   flex-direction: column;
@@ -1006,12 +1222,7 @@ function logout() {
   left: 0;
   right: 0;
   bottom: 0;
-  background:
-    radial-gradient(ellipse at 20% 30%, rgba(34, 211, 238, 0.2) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 70%, rgba(45, 212, 191, 0.12) 0%, transparent 50%),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 20px 20px, 20px 20px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.25) 100%);
   pointer-events: none;
 }
 
@@ -1054,13 +1265,18 @@ function logout() {
   position: relative;
   z-index: 1;
   flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* 美化滚动条 */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #0f172a;
+  color: #ffffff;
   text-decoration: none;
   padding: 0.75rem 1rem;
   margin: 4px 12px;
@@ -1070,17 +1286,17 @@ function logout() {
 }
 
 .nav-item:hover {
-  background: rgba(34, 211, 238, 0.2);
-  color: #0891b2;
-  box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
 }
 
 .nav-item.router-link-active {
-  background: linear-gradient(135deg, rgba(34, 211, 238, 0.25) 0%, rgba(45, 212, 191, 0.25) 100%);
-  color: #0e7490;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.2) 100%);
+  color: #ffffff;
   font-weight: 600;
   position: relative;
-  box-shadow: 0 0 20px rgba(34, 211, 238, 0.4), inset 0 1px 0 rgba(255,255,255,0.5);
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.4), inset 0 1px 0 rgba(255,255,255,0.5);
 }
 
 .nav-item.router-link-active::before {
@@ -1090,9 +1306,9 @@ function logout() {
   top: 8px;
   bottom: 8px;
   width: 4px;
-  background: linear-gradient(180deg, #22d3ee 0%, #2dd4bf 100%);
+  background: linear-gradient(180deg, #ffffff 0%, rgba(255,255,255,0.8) 100%);
   border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
 }
 
 .nav-icon {
@@ -1101,12 +1317,12 @@ function logout() {
 
 .nav-section {
   padding: 12px 16px 4px;
-  color: #0e7490;
+  color: rgba(255, 255, 255, 0.7);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  border-top: 1px solid rgba(34, 211, 238, 0.2);
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
   margin-top: 4px;
 }
 
@@ -1129,10 +1345,11 @@ function logout() {
 
 .logout {
   margin-top: auto;
-  border-top: 1px solid rgba(34, 211, 238, 0.25);
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
   padding: 1rem 1.5rem;
   position: relative;
   z-index: 1;
+  flex-shrink: 0;
 }
 
 .user-info {
@@ -1144,7 +1361,7 @@ function logout() {
 }
 
 .user-name {
-  color: #0f172a;
+  color: #ffffff;
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -1155,54 +1372,55 @@ function logout() {
   height: 32px;
   padding: 0 12px;
   outline: none;
-  transition: 0.1s;
-  background-color: rgba(34, 211, 238, 0.15);
-  border: 2px solid #0891b2;
+  transition: 0.2s;
+  background-color: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   font-size: 12px;
   font-weight: 600;
-  color: #0891b2;
+  color: #ffffff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  clip-path: polygon(10% 0%, 90% 0%, 100% 30%, 100% 70%, 90% 100%, 10% 100%, 0% 70%, 0% 30%);
-  box-shadow: inset 0px 0px 8px rgba(8, 145, 178, 0.3);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   white-space: nowrap;
 }
 
 .btn-help:hover {
-  background-color: rgba(34, 211, 238, 0.3);
-  border-color: #0e7490;
-  color: #0e7490;
-  box-shadow: inset 0px 0px 12px rgba(14, 116, 144, 0.5);
+  background-color: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .btn-secondary {
   width: 100%;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.3);
-  border: 1px solid rgba(34, 211, 238, 0.5);
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 8px;
-  color: #0e7490;
+  color: #ffffff;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .btn-secondary:hover {
-  background: rgba(34, 211, 238, 0.2);
+  background: rgba(255, 255, 255, 0.25);
 }
 
-/* 彩蛋动画 */
+/* 彩蛋动画 - 管理员端隐藏以节省空间 */
 .easter-container {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 1rem 0;
+  padding: 0.5rem 0;
   position: relative;
   z-index: 1;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .easter-animation {
