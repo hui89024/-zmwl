@@ -137,17 +137,9 @@ const uploadMode = ref('normal') // 'normal' 或 'suggestion'（从意见修改�
 function viewSuggestion(resume) {
   currentSuggestion.value = resume.ai_suggestion
   currentResumeId.value = resume.id
-
-  // 如果老师要求修改简历，直接触发文件选择并上传
-  if (currentSuggestion.value && currentSuggestion.value.includes('[需要修改]')) {
-    uploadMode.value = 'suggestion'
-    // 延迟一点让弹窗关闭后再触发文件选择
-    setTimeout(() => {
-      triggerFileInput()
-    }, 100)
-  } else {
-    showSuggestionModal.value = true
-  }
+  uploadMode.value = 'normal'
+  // 总是显示意见弹窗
+  showSuggestionModal.value = true
 }
 
 // 从意见弹窗重新上传
@@ -189,7 +181,11 @@ async function load() {
 }
 
 function triggerFileInput() {
-  fileInput.value?.click()
+  if (fileInput.value) {
+    fileInput.value.click()
+  } else {
+    proxy.$alert?.('文件选择器未准备好，请刷新页面重试')
+  }
 }
 
 function handleDrop(e) {
@@ -209,10 +205,14 @@ function onFileChange(e) {
   const selectedFile = e.target.files[0]
   if (selectedFile) {
     file.value = selectedFile
-    // 如果是从意见弹窗触发，直接自动上传
+    // 如果是从重新上传按钮触发，直接自动上传
     if (uploadMode.value === 'suggestion') {
       upload()
     }
+  }
+  // 重置文件输入框，允许选择相同文件
+  if (fileInput.value) {
+    fileInput.value.value = ''
   }
 }
 
@@ -264,6 +264,8 @@ async function upload() {
   } catch (error) {
     const msg = error.response?.data?.error || error.message || '上传失败'
     proxy.$alert?.(msg)
+    // 上传失败也重置上传模式
+    uploadMode.value = 'normal'
   } finally {
     uploading.value = false
     // 清除倒计时
