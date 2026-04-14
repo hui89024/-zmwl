@@ -416,14 +416,14 @@ onMounted(() => {
 
 /* 岗位名称可点击样式 */
 .job-title-link {
-  cursor: pointer;
-  color: #3b82f6;
+  cursor: pointer !important;
+  color: #3b82f6 !important;
   transition: color 0.2s;
 }
 
 .job-title-link:hover {
-  color: #1d4ed8;
-  text-decoration: underline;
+  color: #1d4ed8 !important;
+  text-decoration: underline !important;
 }
 
 /* ==================== 岗位详情弹窗样式 ==================== */
