@@ -22,7 +22,7 @@
       >
         <div class="card-header">
           <span class="job-info">
-            <strong>{{ item.job_title }}</strong>
+            <strong class="job-title-link" @click="openJobDetail(item.job_id)">{{ item.job_title }}</strong>
             <span class="company">{{ item.job_company || '-' }}</span>
           </span>
           <span class="status-badge" :class="item.interview_best_score ? 'completed' : 'pending'">
@@ -77,6 +77,92 @@
         </div>
       </div>
     </div>
+
+    <!-- 岗位详情弹窗 -->
+    <Teleport to="body">
+      <Transition name="detail-modal">
+        <div v-if="showJobDetailModal" class="detail-overlay" @click="closeJobDetail">
+          <div class="detail-modal" @click.stop>
+            <div class="detail-header-decoration">
+              <div class="header-glow"></div>
+              <div class="header-pattern"></div>
+            </div>
+            <button class="detail-close-btn" @click="closeJobDetail">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+            <div class="detail-content" v-if="selectedJobDetail">
+              <div class="detail-header-row">
+                <div class="detail-logo-section">
+                  <img src="/logo.png" alt="系统Logo" class="detail-logo" />
+                </div>
+                <div class="detail-title-section">
+                  <h3 class="detail-job-title">{{ selectedJobDetail.title }}</h3>
+                  <div class="detail-job-salary">{{ selectedJobDetail.salary_range || '薪资面议' }}</div>
+                </div>
+              </div>
+              <div class="detail-company-section">
+                <div class="company-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5" />
+                  </svg>
+                </div>
+                <div class="company-info">
+                  <div class="company-name-large">{{ selectedJobDetail.company }}</div>
+                  <div class="company-location" v-if="selectedJobDetail.location">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    {{ selectedJobDetail.location }}
+                  </div>
+                  <div class="company-simulation-hint">⚠️ 岗位为模拟岗位</div>
+                </div>
+              </div>
+              <div class="detail-tags-section">
+                <div class="detail-tag" v-if="selectedJobDetail.experience_required">
+                  <span class="tag-label">经验要求</span>
+                  <span class="tag-value">{{ selectedJobDetail.experience_required }}</span>
+                </div>
+                <div class="detail-tag" v-if="selectedJobDetail.education_required">
+                  <span class="tag-label">学历要求</span>
+                  <span class="tag-value">{{ selectedJobDetail.education_required }}</span>
+                </div>
+                <div class="detail-tag">
+                  <span class="tag-label">招聘人数</span>
+                  <span class="tag-value">{{ selectedJobDetail.headcount || 1 }}人</span>
+                </div>
+                <div class="detail-tag">
+                  <span class="tag-label">已投递</span>
+                  <span class="tag-value" :class="{ 'tag-value-full': selectedJobDetail.applied_count >= selectedJobDetail.headcount }">
+                    {{ selectedJobDetail.applied_count || 0 }}/{{ selectedJobDetail.headcount || 1 }}
+                  </span>
+                </div>
+              </div>
+              <div class="detail-description-section" v-if="selectedJobDetail.description">
+                <h4 class="section-title">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  岗位描述
+                </h4>
+                <div class="description-content">{{ selectedJobDetail.description }}</div>
+              </div>
+              <div class="detail-requirements-section" v-if="selectedJobDetail.requirements">
+                <h4 class="section-title">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                  </svg>
+                  任职要求
+                </h4>
+                <div class="requirements-content">{{ selectedJobDetail.requirements }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -86,6 +172,28 @@ import request from '../../utils/request.js'
 
 const loading = ref(true)
 const interviews = ref([])
+const showJobDetailModal = ref(false)
+const selectedJobDetail = ref(null)
+
+async function openJobDetail(jobId) {
+  try {
+    const jobs = await request.get('/api/jobs')
+    const job = jobs.find(j => j.id === jobId)
+    if (job) {
+      selectedJobDetail.value = job
+      showJobDetailModal.value = true
+    }
+  } catch (err) {
+    console.error('获取岗位详情失败:', err)
+  }
+}
+
+function closeJobDetail() {
+  showJobDetailModal.value = false
+  setTimeout(() => {
+    selectedJobDetail.value = null
+  }, 300)
+}
 
 function getScoreClass(score) {
   if (!score) return ''
@@ -313,6 +421,284 @@ onMounted(() => {
   font-size: 1.15rem !important;
   font-weight: 700 !important;
   color: #16a34a !important;
+}
+
+/* 岗位名称可点击样式 */
+.job-title-link {
+  cursor: pointer;
+  color: #3b82f6;
+  transition: color 0.2s;
+}
+
+.job-title-link:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+/* ==================== 岗位详情弹窗样式 ==================== */
+.detail-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.detail-modal {
+  background: white;
+  border-radius: 16px;
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+
+.detail-header-decoration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+}
+
+.header-glow {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 60%);
+}
+
+.header-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 10px,
+    rgba(255,255,255,0.03) 10px,
+    rgba(255,255,255,0.03) 20px
+  );
+}
+
+.detail-close-btn {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  z-index: 10;
+}
+
+.detail-close-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.detail-close-btn svg {
+  width: 18px;
+  height: 18px;
+  color: white;
+}
+
+.detail-content {
+  padding: 1.5rem;
+  position: relative;
+}
+
+.detail-header-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.detail-logo-section {
+  flex-shrink: 0;
+}
+
+.detail-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.detail-title-section {
+  flex: 1;
+}
+
+.detail-job-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin: 0 0 0.25rem;
+}
+
+.detail-job-salary {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #f59e0b;
+}
+
+.detail-company-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: #f8fafc;
+  padding: 1rem;
+  border-radius: 12px;
+  margin-bottom: 1.25rem;
+}
+
+.company-icon {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.company-icon svg {
+  width: 22px;
+  height: 22px;
+  color: white;
+}
+
+.company-info {
+  flex: 1;
+}
+
+.company-name-large {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin-bottom: 0.25rem;
+}
+
+.company-location {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.company-location svg {
+  width: 14px;
+  height: 14px;
+}
+
+.company-simulation-hint {
+  color: #f59e0b;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.detail-tags-section {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.detail-tag {
+  background: #f1f5f9;
+  padding: 0.75rem;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.tag-label {
+  display: block;
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 0.25rem;
+}
+
+.tag-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #1a1a2e;
+}
+
+.tag-value-full {
+  color: #ef4444;
+}
+
+.detail-description-section,
+.detail-requirements-section {
+  margin-bottom: 1.25rem;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+.section-title svg {
+  width: 18px;
+  height: 18px;
+  color: #667eea;
+}
+
+.description-content,
+.requirements-content {
+  color: #475569;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+/* 弹窗动画 */
+.detail-modal-enter-active,
+.detail-modal-leave-active {
+  transition: all 0.3s ease;
+}
+
+.detail-modal-enter-from,
+.detail-modal-leave-to {
+  opacity: 0;
+}
+
+.detail-modal-enter-from .detail-modal,
+.detail-modal-leave-to .detail-modal {
+  transform: scale(0.95) translateY(20px);
 }
 
 @media (max-width: 768px) {
