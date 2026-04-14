@@ -1,6 +1,14 @@
 <template>
   <div>
-    <h2 class="page-title">我的面试</h2>
+    <div class="page-header">
+      <h2 class="page-title">我的面试</h2>
+      <button v-if="interviews.length > 0" class="export-btn" @click="exportToPdf">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        导出PDF
+      </button>
+    </div>
 
     <div v-if="loading" class="loading-state">
       <div class="spinner"></div>
@@ -159,6 +167,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { jsPDF } from 'jspdf'
+import 'jspdf/dist/jspdf.umd.min.js'
 import request from '../../utils/request.js'
 
 const loading = ref(true)
@@ -215,13 +225,129 @@ async function loadInterviewData() {
 onMounted(() => {
   loadInterviewData()
 })
+
+function exportToPdf() {
+  const doc = new jsPDF()
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const margin = 20
+  let y = margin
+
+  // 标题
+  doc.setFontSize(20)
+  doc.setFont('helvetica', 'bold')
+  doc.text('我的面试信息', pageWidth / 2, y, { align: 'center' })
+  y += 15
+
+  // 导出时间
+  doc.setFontSize(10)
+  doc.setFont('helvetica', 'normal')
+  doc.text(`导出时间: ${new Date().toLocaleString('zh-CN')}`, pageWidth / 2, y, { align: 'center' })
+  y += 15
+
+  // 分隔线
+  doc.setDrawColor(200)
+  doc.line(margin, y, pageWidth - margin, y)
+  y += 10
+
+  // 遍历每个面试
+  interviews.value.forEach((item, index) => {
+    // 检查是否需要分页
+    if (y > pageHeight - 60) {
+      doc.addPage()
+      y = margin
+    }
+
+    // 面试序号和岗位
+    doc.setFontSize(14)
+    doc.setFont('helvetica', 'bold')
+    doc.text(`${index + 1}. ${item.job_title || '-'}`, margin, y)
+    y += 8
+
+    // 公司
+    doc.setFontSize(11)
+    doc.setFont('helvetica', 'normal')
+    doc.text(`公司: ${item.job_company || '-'}`, margin, y)
+    y += 7
+
+    // 面试官
+    const interviewerInfo = item.interviewer_name
+      ? `${item.interviewer_name} (${item.interviewer_role === 'interviewer' ? '面试官' : '教师'})`
+      : '-'
+    doc.text(`面试官: ${interviewerInfo}`, margin, y)
+    y += 7
+
+    // 面试时间
+    doc.text(`面试时间: ${formatDateTime(item.interview_time)}`, margin, y)
+    y += 7
+
+    // 面试地点
+    doc.text(`面试地点: ${item.interview_location || '-'}`, margin, y)
+    y += 7
+
+    // 状态和成绩
+    const status = item.interview_best_score ? '已完成' : '等待面试'
+    doc.text(`状态: ${status}`, margin, y)
+    if (item.interview_best_score) {
+      y += 7
+      doc.text(`成绩: ${Number(item.interview_best_score).toFixed(1)}分`, margin, y)
+    }
+    y += 12
+
+    // 分隔线
+    doc.setDrawColor(220)
+    doc.line(margin, y, pageWidth - margin, y)
+    y += 10
+  })
+
+  // 页脚
+  doc.setFontSize(9)
+  doc.setTextColor(150)
+  doc.text('职面未来 - 模拟面试平台', pageWidth / 2, pageHeight - 10, { align: 'center' })
+
+  // 下载
+  doc.save('我的面试信息.pdf')
+}
 </script>
 
 <style scoped>
 .page-title {
-  margin: 0 0 1.5rem;
+  margin: 0;
   font-size: 1.5rem;
   color: #1a1a2e;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.export-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.2rem;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+
+.export-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+}
+
+.export-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* 加载状态 */
