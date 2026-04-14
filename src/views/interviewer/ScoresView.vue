@@ -2,6 +2,15 @@
   <div>
     <h2 class="page-title">面试成绩</h2>
 
+    <!-- 签到二维码展示（如果启用） -->
+    <div class="card qr-card" v-if="qrEnabled && qrDataUrl">
+      <div class="qr-content">
+        <div class="qr-label">扫码签到</div>
+        <img :src="qrDataUrl" alt="签到二维码" class="qr-image" />
+        <div class="qr-hint">学生扫码即可签到</div>
+      </div>
+    </div>
+
     <!-- 筛选栏 -->
     <div class="card filter-bar">
       <div class="filter-item">
@@ -123,6 +132,28 @@ import request from '../../utils/request.js'
 
 const data = ref([])
 const searchName = ref('')
+
+// 二维码相关
+const qrEnabled = ref(false)
+const qrDataUrl = ref('')
+
+// 加载签到二维码状态
+async function loadQRStatus() {
+  try {
+    const res = await request.get('/api/signin/status')
+    if (res.enabled) {
+      qrEnabled.value = true
+      // 获取二维码
+      const qrRes = await request.get('/api/signin/qr')
+      qrDataUrl.value = qrRes.qr_url || ''
+    } else {
+      qrEnabled.value = false
+      qrDataUrl.value = ''
+    }
+  } catch (error) {
+    console.error('获取签到状态失败:', error)
+  }
+}
 
 // 筛选条件
 const filterName = ref('')
@@ -260,6 +291,7 @@ const minScore = computed(() => {
 
 onMounted(() => {
   loadData()
+  loadQRStatus()
 })
 </script>
 
@@ -279,6 +311,40 @@ onMounted(() => {
 .total-score {
   color: #0891b2;
   font-weight: 600;
+}
+
+/* 签到二维码 */
+.qr-card {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+}
+
+.qr-content {
+  text-align: center;
+}
+
+.qr-label {
+  font-size: 0.875rem;
+  color: #0891b2;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.qr-image {
+  width: 120px;
+  height: 120px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.qr-hint {
+  font-size: 0.75rem;
+  color: #666;
+  margin-top: 0.5rem;
 }
 
 /* 统计卡片 */

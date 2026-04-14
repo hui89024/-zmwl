@@ -1,0 +1,14 @@
+{
+  "filePath": ".spec-workflow/specs/ai-prompt-config/requirements.md",
+  "currentVersion": 1,
+  "snapshots": [
+    {
+      "version": 1,
+      "filename": "snapshot-001.json",
+      "timestamp": "2026-04-08T06:49:49.281Z",
+      "trigger": "initial",
+      "approvalId": "approval_1775630989276_09pld74kz",
+      "approvalTitle": "AI提示词可配置需求文档"
+    }
+  ]
+}

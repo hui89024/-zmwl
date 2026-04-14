@@ -5,14 +5,29 @@
     <!-- 二维码展示 -->
     <div class="card qr-display-card">
       <div class="qr-section">
+        <div class="qr-header">
+          <span class="qr-status" :class="qrEnabled ? 'enabled' : 'disabled'">
+            {{ qrEnabled ? '已启用' : '已禁用' }}
+          </span>
+          <button 
+            class="btn-toggle" 
+            :class="qrEnabled ? 'btn-disable' : 'btn-enable'"
+            @click="toggleQR"
+            :disabled="toggling"
+          >
+            {{ qrEnabled ? '禁用二维码' : '启用二维码' }}
+          </button>
+        </div>
         <div class="qr-wrapper">
-          <img :src="qrDataUrl" alt="签到二维码" class="qr-code" v-if="qrDataUrl" />
-          <div class="qr-placeholder" v-else>
-            <span>暂无二维码</span>
+          <img :src="qrDataUrl" alt="签到二维码" class="qr-code" v-if="qrDataUrl && qrEnabled" />
+          <div class="qr-placeholder" v-else-if="qrEnabled">
+            <span>加载中...</span>
+          </div>
+          <div class="qr-placeholder qr-disabled" v-else>
+            <span>二维码已禁用</span>
           </div>
         </div>
-        <p class="qr-hint">学生扫码即可签到</p>
-        <p class="refresh-hint" v-if="qrDataUrl">每30秒自动刷新</p>
+        <p class="qr-hint" v-if="qrEnabled">学生扫码即可签到</p>
       </div>
     </div>
 
@@ -124,9 +139,14 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { getCurrentInstance } from 'vue'
 import request from '../../utils/request.js'
 
+const { proxy } = getCurrentInstance()
+
 const qrDataUrl = ref('')
+const qrEnabled = ref(false)
+const toggling = ref(false)
 const loading = ref(false)
 const stats = ref({
   total: 0,
@@ -183,15 +203,60 @@ async function loadStats() {
   }
 }
 
+// 加载签到二维码状态
+async function loadQRStatus() {
+  try {
+    const res = await request.get('/api/signin/status')
+    qrEnabled.value = res.enabled
+    if (res.enabled && !res.qr_url) {
+      // 如果启用但没有二维码，需要获取
+      loadQRCode()
+    } else if (!res.enabled) {
+      qrDataUrl.value = ''
+    }
+  } catch (error) {
+    console.error('获取签到状态失败:', error)
+  }
+}
+
 // 加载签到二维码
 async function loadQRCode() {
   try {
     const res = await request.get('/api/signin/qr')
-    if (res.qr_url) {
-      qrDataUrl.value = res.qr_url
-    }
+    qrDataUrl.value = res.qr_url || ''
+    qrEnabled.value = res.enabled || false
   } catch (error) {
     console.error('获取二维码失败:', error)
+  }
+}
+
+// 切换二维码启用状态
+async function toggleQR() {
+  const newState = !qrEnabled.value
+  const action = newState ? '启用' : '禁用'
+  
+  try {
+    const confirmed = await proxy.$confirm(`确定要${action}签到二维码吗？`)
+  } catch {
+    return
+  }
+  
+  toggling.value = true
+  try {
+    await request.post('/api/signin/toggle', { enabled: newState })
+    qrEnabled.value = newState
+    if (newState) {
+      // 启用时加载二维码
+      await loadQRCode()
+    } else {
+      qrDataUrl.value = ''
+    }
+    await proxy.$alert(`${action}成功`, '提示')
+  } catch (error) {
+    console.error('切换签到状态失败:', error)
+    await proxy.$alert('操作失败，请重试', '错误')
+  } finally {
+    toggling.value = false
   }
 }
 
@@ -254,17 +319,16 @@ function exportData() {
   URL.revokeObjectURL(link.href)
 }
 
-// 定时刷新签到情况
+// 定时刷新签到情况（不刷新二维码）
 let refreshTimer = null
 
 onMounted(() => {
   loadStats()
-  loadQRCode()
-  // 每30秒自动刷新二维码和签到情况
+  loadQRStatus()
+  // 每10秒自动刷新签到情况（不刷新二维码）
   refreshTimer = setInterval(() => {
     loadStats()
-    loadQRCode()
-  }, 30000)
+  }, 10000)
 })
 
 onUnmounted(() => {
@@ -288,6 +352,64 @@ onUnmounted(() => {
 
 .qr-section {
   text-align: center;
+}
+
+.qr-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.qr-status {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.qr-status.enabled {
+  background: #d1fae5;
+  color: #059669;
+}
+
+.qr-status.disabled {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.btn-toggle {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-enable {
+  background: #10b981;
+  color: #fff;
+}
+
+.btn-enable:hover:not(:disabled) {
+  background: #059669;
+}
+
+.btn-disable {
+  background: #ef4444;
+  color: #fff;
+}
+
+.btn-disable:hover:not(:disabled) {
+  background: #dc2626;
 }
 
 .qr-wrapper {
@@ -315,16 +437,16 @@ onUnmounted(() => {
   background: #fafafa;
 }
 
+.qr-placeholder.qr-disabled {
+  border-color: #e5e7eb;
+  background: #f9fafb;
+  color: #9ca3af;
+}
+
 .qr-hint {
   margin: 1rem 0 0.25rem;
   font-size: 1rem;
   color: #666;
-}
-
-.refresh-hint {
-  margin: 0;
-  font-size: 0.75rem;
-  color: #999;
 }
 
 .stats-row {

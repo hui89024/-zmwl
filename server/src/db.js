@@ -222,6 +222,13 @@ async function initDatabase() {
       ON CONFLICT (config_key) DO NOTHING
     `)
 
+    // 插入签到二维码启用状态配置（默认禁用）
+    await client.query(`
+      INSERT INTO system_configs (config_key, config_value)
+      VALUES ('signin_qr_enabled', 'false')
+      ON CONFLICT (config_key) DO NOTHING
+    `)
+
     console.log('Database initialized successfully')
   } finally {
     client.release()
@@ -251,7 +258,7 @@ async function runMigrations() {
     // 检查 applications 表是否有 ai_match_score 字段
     const checkColumns = await client.query(`
       SELECT column_name FROM information_schema.columns
-      WHERE table_name = 'applications' AND column_name IN ('ai_match_score', 'ai_suggestion', 'interview_teacher_id', 'interview_time', 'interview_location', 'signed_in', 'signed_in_at')
+      WHERE table_name = 'applications' AND column_name IN ('ai_match_score', 'ai_suggestion', 'interview_teacher_id', 'interview_time', 'interview_location', 'signed_in', 'signed_in_at', 'interview_enabled')
     `)
     const existingColumns = checkColumns.rows.map(r => r.column_name)
 
@@ -302,6 +309,13 @@ async function runMigrations() {
         ALTER TABLE applications ADD COLUMN signed_in_at TIMESTAMP
       `)
       console.log('Migration: added signed_in_at to applications')
+    }
+
+    if (!existingColumns.includes('interview_enabled')) {
+      await client.query(`
+        ALTER TABLE applications ADD COLUMN interview_enabled INTEGER DEFAULT 0
+      `)
+      console.log('Migration: added interview_enabled to applications')
     }
 
     // 检查 resumes 表是否有 modification_type 和 previous_suggestion 字段

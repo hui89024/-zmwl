@@ -42,6 +42,8 @@
             <option value="待审核">待审核</option>
             <option value="建议通过">建议通过</option>
             <option value="建议不通过">建议不通过</option>
+            <option value="已通过">已通过</option>
+            <option value="未通过">未通过</option>
           </select>
         </div>
         <button class="btn-secondary" @click="resetFilters">重置筛选</button>
@@ -97,6 +99,7 @@
                 {{ getSortIcon('final_status') }}
               </span>
             </th>
+            <th>面试准入</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -124,6 +127,17 @@
                 {{ a.final_status }}
               </span>
             </td>
+            <td>
+              <span v-if="a.final_status === '已通过'">
+                <span v-if="a.interview_enabled" class="interview-badge interview-enabled">
+                  ✓ 已进入面试
+                </span>
+                <span v-else class="interview-badge interview-disabled">
+                  未进入面试
+                </span>
+              </span>
+              <span v-else class="text-muted">-</span>
+            </td>
             <td class="actions">
               <button
                 v-if="a.final_status === '待审核' || a.final_status === '建议通过' || a.final_status === '建议不通过'"
@@ -135,12 +149,20 @@
                 class="btn-danger btn-xs"
                 @click="review(a.id, 'reject')"
               >不通过</button>
-              <span v-if="a.final_status === '已通过'" class="status-badge status-pass">已通过</span>
-              <span v-if="a.final_status === '未通过'" class="status-badge status-reject">未通过</span>
+              <button
+                v-if="a.final_status === '已通过' && !a.interview_enabled"
+                class="btn-primary btn-xs"
+                @click="enableInterview(a)"
+              >进入面试</button>
+              <button
+                v-if="a.final_status === '已通过' && a.interview_enabled"
+                class="btn-warning btn-xs"
+                @click="disableInterview(a)"
+              >取消面试</button>
             </td>
           </tr>
           <tr v-if="filteredList.length === 0">
-            <td colspan="9" class="empty-cell">暂无符合条件的数据</td>
+            <td colspan="10" class="empty-cell">暂无符合条件的数据</td>
           </tr>
         </tbody>
       </table>
@@ -419,6 +441,41 @@ async function review(id, action) {
   }
 }
 
+async function enableInterview(item) {
+  try {
+    const confirmed = await proxy.$confirm(`确定要让 ${item.student_name} 的「${item.job_title}」岗位进入面试环节吗？\n\n注意：如果该学生已有其他岗位进入面试，将自动替换。`)
+  } catch {
+    return
+  }
+  try {
+    const res = await request.post(`/api/applications/${item.id}/enable-interview`)
+    if (res.replaced) {
+      await proxy.$alert(`已切换面试资格\n\n该学生的「${res.replaced.job_title}」已被替换为「${item.job_title}」`, '提示')
+    }
+    await load()
+  } catch (error) {
+    console.error('设置面试资格失败:', error)
+    await proxy.$alert(error.message || '设置面试资格失败')
+    await load()
+  }
+}
+
+async function disableInterview(item) {
+  try {
+    await proxy.$confirm(`确定要取消 ${item.student_name} 的「${item.job_title}」面试资格吗？`)
+  } catch {
+    return
+  }
+  try {
+    await request.post(`/api/applications/${item.id}/disable-interview`)
+    await load()
+  } catch (error) {
+    console.error('取消面试资格失败:', error)
+    await proxy.$alert(error.message || '取消面试资格失败')
+    await load()
+  }
+}
+
 async function batchReview(action) {
   if (selectedIds.value.length === 0) return
 
@@ -673,6 +730,43 @@ async function exportToExcel() {
 
 .text-muted {
   color: #999;
+}
+
+/* 面试准入徽章 */
+.interview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.interview-enabled {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+}
+
+.interview-disabled {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+/* 警告按钮 */
+.btn-warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-warning:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
 }
 
 /* 状态徽章 */

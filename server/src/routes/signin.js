@@ -27,9 +27,36 @@ function getBaseUrl() {
   return process.env.BASE_URL || 'http://localhost:5173'
 }
 
-// 获取签到二维码（管理员）
-router.get('/qr', authenticate, requireRole('admin'), async (req, res, next) => {
+// 获取签到二维码状态
+router.get('/status', authenticate, requireRole('admin', 'teacher', 'interviewer'), async (req, res, next) => {
   try {
+    const config = await db.prepare("SELECT config_value FROM system_configs WHERE config_key = 'signin_qr_enabled'").get()
+    const enabled = config?.config_value === 'true'
+    
+    res.json({
+      enabled,
+      qr_url: enabled ? null : undefined // 禁用时不返回二维码
+    })
+  } catch (err) {
+    console.error('获取签到状态失败:', err)
+    next(err)
+  }
+})
+
+// 获取签到二维码
+router.get('/qr', authenticate, requireRole('admin', 'teacher', 'interviewer'), async (req, res, next) => {
+  try {
+    const config = await db.prepare("SELECT config_value FROM system_configs WHERE config_key = 'signin_qr_enabled'").get()
+    const enabled = config?.config_value === 'true'
+    
+    if (!enabled) {
+      return res.json({
+        enabled: false,
+        qr_url: null,
+        signin_url: null
+      })
+    }
+    
     const signInUrl = `${getBaseUrl()}/student/signin`
     
     // 生成二维码
@@ -40,11 +67,35 @@ router.get('/qr', authenticate, requireRole('admin'), async (req, res, next) => 
     })
 
     res.json({
+      enabled: true,
       qr_url: qrDataUrl,
       signin_url: signInUrl
     })
   } catch (err) {
     console.error('生成二维码失败:', err)
+    next(err)
+  }
+})
+
+// 设置签到二维码状态（管理员）
+router.post('/toggle', authenticate, requireRole('admin'), async (req, res, next) => {
+  try {
+    const { enabled } = req.body
+    const newValue = enabled ? 'true' : 'false'
+    
+    await db.prepare(
+      "UPDATE system_configs SET config_value = $1, updated_at = NOW() WHERE config_key = 'signin_qr_enabled'"
+    ).run(newValue)
+
+    // 记录日志
+    await recordLog(req, enabled ? '启用签到二维码' : '禁用签到二维码', 'config', null, 'signin_qr_enabled', { enabled: enabled })
+
+    res.json({
+      success: true,
+      enabled: enabled
+    })
+  } catch (err) {
+    console.error('设置签到状态失败:', err)
     next(err)
   }
 })

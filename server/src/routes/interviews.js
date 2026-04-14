@@ -19,7 +19,7 @@ function decodeFileName(fileName) {
 
 router.get('/eligible-students', authenticate, requireRole('teacher', 'interviewer', 'admin'), async (req, res, next) => {
   try {
-    const rows = await db.prepare(`SELECT
+    const rows = await db.prepare(`SELECT DISTINCT ON (u.id, j.id)
         u.id, u.username, u.real_name,
         r.id as resume_id, r.file_path as resume_file_path, r.file_name as resume_file_name, r.adjusted_score as resume_score,
         j.id as job_id, j.title as job_title, j.company as job_company, j.category as job_category, j.location as job_location, j.requirements as job_requirements,
@@ -29,8 +29,8 @@ router.get('/eligible-students', authenticate, requireRole('teacher', 'interview
       JOIN users u ON a.student_id = u.id
       JOIN jobs j ON a.job_id = j.id
       LEFT JOIN resumes r ON r.student_id = u.id AND r.status = 'active'
-      WHERE a.final_status = '已通过'
-      ORDER BY u.real_name, j.title`).all()
+      WHERE a.final_status = '已通过' AND a.interview_enabled = 1
+      ORDER BY u.id, j.id`).all()
     // 解码文件名
     const decodedRows = rows.map(row => ({
       ...row,
@@ -167,7 +167,7 @@ router.get('/allocations', authenticate, requireRole('admin'), async (req, res, 
   try {
     const { status } = req.query // 'allocated', 'unallocated', 'all'
     
-    let whereClause = "WHERE a.final_status = '已通过'"
+    let whereClause = "WHERE a.final_status = '已通过' AND a.interview_enabled = 1"
     if (status === 'allocated') {
       whereClause += ' AND a.interview_teacher_id IS NOT NULL'
     } else if (status === 'unallocated') {

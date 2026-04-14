@@ -176,7 +176,13 @@ router.post('/:id/review', authenticate, requireRole('teacher', 'admin'), async 
       return res.status(400).json({ code: 400, message: '当前状态不可复核' })
     }
     const nextStatus = action === 'pass' ? '已通过' : '未通过'
-    await db.prepare('UPDATE applications SET final_status = $1, reviewer_id = $2, updated_at = NOW() WHERE id = $3').run(nextStatus, req.user.id, req.params.id)
+    // 通过时设置 interview_enabled = false（未进入面试），拒绝时保持 interview_enabled 不变
+    await db.prepare('UPDATE applications SET final_status = $1, reviewer_id = $2, updated_at = NOW(), interview_enabled = $4 WHERE id = $3').run(
+      nextStatus, 
+      req.user.id, 
+      req.params.id,
+      action === 'pass' ? 0 : appRecord.interview_enabled
+    )
 
     // 记录投递审核日志
     await logOperation({
@@ -193,6 +199,97 @@ router.post('/:id/review', authenticate, requireRole('teacher', 'admin'), async 
     })
 
     res.json({ message: 'Reviewed', status: nextStatus })
+  } catch (err) { next(err) }
+})
+
+// 设置面试准入资格
+router.post('/:id/enable-interview', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const appId = req.params.id
+    console.log(`[enable-interview] 开始处理申请 ${appId}`)
+    
+    const appRecord = await db.prepare('SELECT * FROM applications WHERE id = $1').get(appId)
+    console.log(`[enable-interview] 查询结果:`, appRecord)
+    
+    if (!appRecord) {
+      return res.status(404).json({ code: 404, message: '申请记录不存在' })
+    }
+    
+    // 检查是否已通过复核
+    if (appRecord.final_status !== '已通过') {
+      return res.status(400).json({ code: 400, message: '只有已通过的申请才能设置面试资格' })
+    }
+
+    // 检查该学生是否已有其他进入面试的记录
+    const existingInterview = await db.prepare(`
+      SELECT a.id, j.title as job_title, j.company as job_company FROM applications a
+      JOIN jobs j ON a.job_id = j.id
+      WHERE a.student_id = $1 AND a.interview_enabled = 1 AND a.id != $2
+    `).all(appRecord.student_id, appId)
+
+    console.log(`[enable-interview] 已有面试资格:`, existingInterview)
+
+    let replacedApp = null
+    if (existingInterview.length > 0) {
+      // 取消之前的面试资格
+      await db.prepare('UPDATE applications SET interview_enabled = 0 WHERE id = $1').run(existingInterview[0].id)
+      replacedApp = existingInterview[0]
+    }
+
+    // 设置新的面试资格
+    await db.prepare('UPDATE applications SET interview_enabled = 1 WHERE id = $1').run(appId)
+
+    // 记录日志（不阻塞主流程）
+    logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '设置面试准入资格',
+      targetType: 'application',
+      targetId: parseInt(appId),
+      targetName: `申请ID:${appId}`,
+      details: { 
+        application_id: appId,
+        student_id: appRecord.student_id,
+        replaced_app: replacedApp ? { id: replacedApp.id, job_title: replacedApp.job_title, job_company: replacedApp.job_company } : null
+      },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    }).catch(logErr => console.error('[enable-interview] 记录日志失败:', logErr))
+
+    res.json({ 
+      message: replacedApp ? '面试资格已切换' : '面试资格已设置',
+      replaced: replacedApp ? { id: replacedApp.id, job_title: replacedApp.job_title, job_company: replacedApp.job_company } : null
+    })
+  } catch (err) { 
+    console.error('[enable-interview] 错误:', err)
+    res.status(500).json({ code: 500, message: '服务器错误: ' + err.message })
+  }
+})
+
+// 取消面试准入资格
+router.post('/:id/disable-interview', authenticate, requireRole('teacher', 'admin'), async (req, res, next) => {
+  try {
+    const appRecord = await db.prepare('SELECT * FROM applications WHERE id = $1').get(req.params.id)
+    if (!appRecord) return res.status(404).json({ code: 404, message: '申请记录不存在' })
+
+    await db.prepare('UPDATE applications SET interview_enabled = 0 WHERE id = $1').run(req.params.id)
+
+    // 记录日志
+    await logOperation({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: '取消面试准入资格',
+      targetType: 'application',
+      targetId: parseInt(req.params.id),
+      targetName: `申请ID:${req.params.id}`,
+      details: { application_id: req.params.id, student_id: appRecord.student_id },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    })
+
+    res.json({ message: '面试资格已取消' })
   } catch (err) { next(err) }
 })
 

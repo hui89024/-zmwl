@@ -21,7 +21,12 @@
               <span v-else-if="a.final_status === '待审核'" class="text-analyzing">分析中</span>
               <span v-else class="text-muted">-</span>
             </td>
-            <td><span class="badge" :class="statusClass(a.final_status)">{{ a.final_status }}</span></td>
+            <td>
+              <span class="badge" :class="statusClass(a.final_status)">{{ a.final_status }}</span>
+              <span v-if="a.final_status === '已通过'" class="interview-badge" :class="a.interview_enabled ? 'enabled' : 'disabled'">
+                {{ a.interview_enabled ? '✓ 进入面试' : '等待面试' }}
+              </span>
+            </td>
             <td>
               <button class="btn-secondary" v-if="canWithdraw(a.final_status)" @click="withdraw(a.id)">撤销</button>
             </td>
@@ -180,6 +185,27 @@ function viewSuggestion(item) {
 
 .text-muted {
   color: #999;
+}
+
+/* 面试准入徽章 */
+.interview-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.interview-badge.enabled {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+}
+
+.interview-badge.disabled {
+  background: #f3f4f6;
+  color: #6b7280;
 }
 
 .btn-sm {

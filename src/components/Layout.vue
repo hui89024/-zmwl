@@ -1290,7 +1290,7 @@ function logout() {
   width: 100%;
   max-width: 180px;
   height: auto;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15));
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5)) brightness(1.1);
 }
 
 .desktop-nav {
@@ -1691,12 +1691,14 @@ function logout() {
   width: 36px;
   height: 36px;
   object-fit: contain;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.3));
 }
 
 .mobile-title {
   font-size: 1.1rem;
   font-weight: 600;
   color: #0e7490;
+  text-shadow: 0 1px 2px rgba(255,255,255,0.8);
 }
 
 .mobile-menu-btn {

@@ -1,6 +1,16 @@
 <template>
   <div>
     <h2 class="page-title">面试评分</h2>
+
+    <!-- 签到二维码展示（如果启用） -->
+    <div class="card qr-card" v-if="qrEnabled && qrDataUrl">
+      <div class="qr-content">
+        <div class="qr-label">扫码签到</div>
+        <img :src="qrDataUrl" alt="签到二维码" class="qr-image" />
+        <div class="qr-hint">学生扫码即可签到</div>
+      </div>
+    </div>
+
     <div class="card table-responsive">
       <table class="data-table">
         <thead>
@@ -224,6 +234,10 @@ const resumeUrl = ref('')
 // 打分弹窗相关
 const showScoreModal = ref(false)
 
+// 二维码相关
+const qrEnabled = ref(false)
+const qrDataUrl = ref('')
+
 // API 基础 URL
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -238,7 +252,28 @@ const hasScores = computed(() => {
          form.value.professionalism_score > 0
 })
 
-onMounted(() => load())
+onMounted(() => {
+  load()
+  loadQRStatus()
+})
+
+// 加载签到二维码状态
+async function loadQRStatus() {
+  try {
+    const res = await request.get('/api/signin/status')
+    if (res.enabled) {
+      qrEnabled.value = true
+      // 获取二维码
+      const qrRes = await request.get('/api/signin/qr')
+      qrDataUrl.value = qrRes.qr_url || ''
+    } else {
+      qrEnabled.value = false
+      qrDataUrl.value = ''
+    }
+  } catch (error) {
+    console.error('获取签到状态失败:', error)
+  }
+}
 
 async function load() {
   // 教师/面试官角色使用分配接口，管理员使用原接口（显示所有已通过学生）
@@ -332,28 +367,26 @@ function decodeFileName(fileName) {
   }
 }
 
-function viewResume(student) {
+async function viewResume(student) {
   resumeStudent.value = student
   // 解码文件名用于显示
   if (resumeStudent.value.resume_file_name) {
     resumeStudent.value.resume_file_name = decodeFileName(resumeStudent.value.resume_file_name)
   }
-  // 处理简历文件 URL
-  let filePath = student.resume_file_path || ''
-
-  if (filePath.startsWith('http')) {
-    // 对象存储 URL，直接使用
-    resumeUrl.value = filePath
-  } else {
-    // 本地存储路径处理
-    let relativePath = ''
-    if (filePath.includes('uploads/')) {
-      const match = filePath.match(/uploads\/.+/)
-      if (match) {
-        relativePath = '/' + match[0]
+  
+  // 动态获取新的预签名 URL（避免过期问题）
+  resumeUrl.value = ''
+  if (student.resume_id) {
+    try {
+      const res = await request.get(`/api/resumes/${student.resume_id}/download`)
+      resumeUrl.value = res.url
+      if (res.file_name) {
+        resumeStudent.value.resume_file_name = res.file_name
       }
+    } catch (err) {
+      console.error('获取简历 URL 失败:', err)
+      resumeUrl.value = ''
     }
-    resumeUrl.value = relativePath ? `${API_BASE_URL}${relativePath}` : ''
   }
   showResumeModal.value = true
 }
@@ -560,6 +593,40 @@ function downloadResume() {
 
 .btn-download:hover {
   opacity: 0.8;
+}
+
+/* 签到二维码 */
+.qr-card {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+}
+
+.qr-content {
+  text-align: center;
+}
+
+.qr-label {
+  font-size: 0.875rem;
+  color: #0891b2;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.qr-image {
+  width: 120px;
+  height: 120px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.qr-hint {
+  font-size: 0.75rem;
+  color: #666;
+  margin-top: 0.5rem;
 }
 
 /* PDF 查看器 */

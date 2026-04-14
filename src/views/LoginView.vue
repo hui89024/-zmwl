@@ -576,9 +576,9 @@ const showPrivacyModal = ref(false)
 // 条款同意状态
 const agreedAll = ref(false)
 
-// 生成随机验证码
+// 生成随机验证码（仅数字）
 function generateCaptcha() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const chars = '0123456789'
   let code = ''
   for (let i = 0; i < 4; i++) {
     code += chars.charAt(Math.floor(Math.random() * chars.length))

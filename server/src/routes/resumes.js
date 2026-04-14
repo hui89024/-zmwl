@@ -99,7 +99,7 @@ router.get('/all', authenticate, requireRole('teacher', 'admin'), async (req, re
 // 获取简历下载 URL（预签名 URL，无需认证）
 router.get('/:id/download', authenticate, async (req, res, next) => {
   try {
-    const resume = await db.prepare('SELECT object_name, file_name FROM resumes WHERE id = $1').get(req.params.id)
+    const resume = await db.prepare('SELECT student_id, object_name, file_name FROM resumes WHERE id = $1').get(req.params.id)
     if (!resume) return res.status(404).json({ code: 404, message: '简历不存在' })
 
     // 检查权限
