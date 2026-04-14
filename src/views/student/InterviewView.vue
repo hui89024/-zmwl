@@ -54,15 +54,6 @@
             </span>
           </div>
           <div class="info-row">
-            <span class="label">匹配度</span>
-            <span class="value">
-              <span v-if="item.ai_match_score !== null && item.ai_match_score !== undefined" :class="getScoreClass(item.ai_match_score)">
-                {{ item.ai_match_score }}分
-              </span>
-              <span v-else>-</span>
-            </span>
-          </div>
-          <div class="info-row">
             <span class="label">面试时间</span>
             <span class="value">{{ formatDateTime(item.interview_time) || '-' }}</span>
           </div>
