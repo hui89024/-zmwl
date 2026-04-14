@@ -438,150 +438,189 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 10000;
   padding: 1rem;
 }
 
 .detail-modal {
-  background: white;
-  border-radius: 16px;
-  max-width: 560px;
-  width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
   position: relative;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  width: 100%;
+  max-width: 600px;
+  max-height: 85vh;
+  background: #ffffff;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+  animation: modal-enter 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 头部装饰 */
 .detail-header-decoration {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 80px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 16px 16px 0 0;
+  height: 120px;
   overflow: hidden;
 }
 
 .header-glow {
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 60%);
+  inset: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  opacity: 0.15;
 }
 
 .header-pattern {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 10px,
-    rgba(255,255,255,0.03) 10px,
-    rgba(255,255,255,0.03) 20px
-  );
+  top: -50%;
+  right: -20%;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(102, 126, 234, 0.2) 0%, transparent 70%);
+  border-radius: 50%;
 }
 
+/* 关闭按钮 */
 .detail-close-btn {
   position: absolute;
   top: 1rem;
   right: 1rem;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.9);
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s;
+  transition: all 0.3s ease;
+  color: #64748b;
   z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .detail-close-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: #ffffff;
+  color: #1e293b;
+  transform: rotate(90deg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .detail-close-btn svg {
-  width: 18px;
-  height: 18px;
-  color: white;
+  width: 20px;
+  height: 20px;
 }
 
+/* 内容区域 */
 .detail-content {
-  padding: 1.5rem;
   position: relative;
+  z-index: 1;
+  padding: 1.5rem 2rem 2rem;
+  overflow-y: auto;
+  max-height: calc(85vh - 3.5rem);
 }
 
+/* 顶部横向布局 */
 .detail-header-row {
   display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 2rem;
+  gap: 2rem;
   margin-bottom: 1.5rem;
+  margin-top: 3rem;
+  align-items: flex-start;
 }
 
+/* Logo区域 */
 .detail-logo-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
   flex-shrink: 0;
 }
 
 .detail-logo {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  object-fit: cover;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
+.company-simulation-hint {
+  font-size: 0.75rem;
+  color: #ef4444;
+  font-weight: 600;
+  background: rgba(254, 242, 242, 0.95);
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+  display: inline-block;
+}
+
+/* 标题区 */
 .detail-title-section {
   flex: 1;
+  padding-top: 0.25rem;
 }
 
 .detail-job-title {
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: #1a1a2e;
-  margin: 0 0 0.25rem;
+  color: #1e293b;
+  margin: 0 0 0.5rem;
+  line-height: 1.4;
 }
 
 .detail-job-salary {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #f59e0b;
+  font-size: 1.25rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #f56c6c 0%, #ff8e8e 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
+/* 公司信息 */
 .detail-company-section {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  background: #f8fafc;
-  padding: 1rem;
-  border-radius: 12px;
-  margin-bottom: 1.25rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border-radius: 16px;
+  margin-bottom: 1.5rem;
+  border: 1px solid #e2e8f0;
 }
 
 .company-icon {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: white;
   flex-shrink: 0;
 }
 
 .company-icon svg {
-  width: 22px;
-  height: 22px;
-  color: white;
+  width: 24px;
+  height: 24px;
 }
 
 .company-info {
@@ -589,18 +628,18 @@ onMounted(() => {
 }
 
 .company-name-large {
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  color: #1a1a2e;
+  color: #1e293b;
   margin-bottom: 0.25rem;
 }
 
 .company-location {
+  font-size: 0.875rem;
+  color: #64748b;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  color: #64748b;
-  font-size: 0.875rem;
+  gap: 0.375rem;
 }
 
 .company-location svg {
@@ -608,46 +647,44 @@ onMounted(() => {
   height: 14px;
 }
 
-.company-simulation-hint {
-  color: #f59e0b;
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
+/* 标签区域 */
 .detail-tags-section {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
 .detail-tag {
-  background: #f1f5f9;
-  padding: 0.75rem;
-  border-radius: 10px;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
 }
 
 .tag-label {
-  display: block;
   font-size: 0.75rem;
-  color: #64748b;
-  margin-bottom: 0.25rem;
+  color: #94a3b8;
+  font-weight: 500;
 }
 
 .tag-value {
   font-size: 0.95rem;
+  color: #1e293b;
   font-weight: 600;
-  color: #1a1a2e;
 }
 
 .tag-value-full {
-  color: #ef4444;
+  color: #dc2626;
 }
 
+/* 描述区域 */
 .detail-description-section,
 .detail-requirements-section {
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
 .section-title {
@@ -656,30 +693,32 @@ onMounted(() => {
   gap: 0.5rem;
   font-size: 1rem;
   font-weight: 600;
-  color: #1a1a2e;
+  color: #1e293b;
   margin: 0 0 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 2px solid #e2e8f0;
 }
 
 .section-title svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: #667eea;
 }
 
 .description-content,
 .requirements-content {
-  color: #475569;
   font-size: 0.9rem;
-  line-height: 1.7;
-  white-space: pre-wrap;
+  line-height: 1.8;
+  color: #475569;
+  white-space: pre-line;
+  padding: 1rem 1.25rem;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
 }
 
-/* 弹窗动画 */
+/* 弹窗过渡动画 */
 .detail-modal-enter-active,
 .detail-modal-leave-active {
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease;
 }
 
 .detail-modal-enter-from,
@@ -687,9 +726,54 @@ onMounted(() => {
   opacity: 0;
 }
 
-.detail-modal-enter-from .detail-modal,
+.detail-modal-enter-active .detail-modal,
+.detail-modal-leave-active .detail-modal {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.detail-modal-enter-from .detail-modal {
+  opacity: 0;
+  transform: scale(0.9) translateY(20px);
+}
+
 .detail-modal-leave-to .detail-modal {
-  transform: scale(0.95) translateY(20px);
+  opacity: 0;
+  transform: scale(0.95) translateY(-10px);
+}
+
+/* 响应式适配 */
+@media (max-width: 768px) {
+  .detail-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .detail-modal {
+    max-width: 100%;
+    max-height: 90vh;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+    animation: detail-modal-slide-up 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes detail-modal-slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .detail-close-btn {
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 36px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.95);
+  }
 }
 
 @media (max-width: 768px) {
